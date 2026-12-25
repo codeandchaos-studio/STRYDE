@@ -1,0 +1,124 @@
+name: Release Android APK
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version label (for example 1.0.0)'
+        required: true
+        default: '1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Determine release version
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VER="${{ github.event.inputs.version }}"
+          else
+            VER="${GITHUB_REF_NAME#v}"
+          fi
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+
+      - name: Configure Android release signing
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASS" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASS" ]; then
+            echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/stryde-release.jks"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/stryde-release.jks" >> "$GITHUB_ENV"
+            echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASS" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_PASSWORD=$KEY_PASS" >> "$GITHUB_ENV"
+            echo "Release signing configured."
+          else
+            echo "::warning::Android signing secrets not set yet; falling back to debug signing."
+          fi
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run checks and tests
+        run: |
+          flutter analyze --no-fatal-infos
+          flutter test
+
+      - name: Build universal release APK
+        run: flutter build apk --release --build-name="${{ steps.meta.outputs.version }}"
+
+      - name: Build arm64-v8a release APK
+        run: flutter build apk --release --split-per-abi --target-platform android-arm64 --build-name="${{ steps.meta.outputs.version }}"
+
+      - name: Stage release files and checksums
+        run: |
+          mkdir -p release
+          VER="${{ steps.meta.outputs.version }}"
+          cp build/app/outputs/flutter-apk/app-release.apk "release/STRYDE-${VER}.apk"
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "release/STRYDE-arm64-v8a-${VER}.apk"
+          cd release
+          sha256sum *.apk > SHA256SUMS.txt
+
+      - name: Prepare release highlights
+        run: |
+          VER="${{ steps.meta.outputs.version }}"
+          PREV_TAG="$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)"
+          {
+            echo "## What is new in STRYDE ${VER}"
+            echo ""
+            if [ -n "$PREV_TAG" ]; then
+              echo "Updates since ${PREV_TAG}:"
+              echo ""
+              git log --pretty=format:"- %s" "${PREV_TAG}..HEAD" | grep -viE "merge|bump|chore|ci:" || true
+            else
+              echo "- First official Android release of STRYDE."
+              echo "- 3-second animated logo launch screen and 4-step setup with goal, level, program length, start date, and workout time."
+              echo "- Smart weekly training plans: 3-week cardio and basics start for beginners, followed by dedicated Chest, Back, Legs, Shoulders, Glutes, Cardio, and Rest & Flexible Meal days."
+              echo "- Every training day starts with 7 exercises, sets and reps counters, configurable cool-down timers, and a More Exercises (+3) button."
+              echo "- Full English library with 708 exercises, equipment filters, step-by-step instructions, and clear illustrations."
+              echo "- Log everyday meal notes, browse foods, save favorite homemade dishes, track water, and review Morning, Afternoon, and Evening protein targets."
+              echo "- Weekly weight check-ins, Skip Today schedule shift, Streak Shield with safer swaps, warm-up set builder, and in-app updates."
+            fi
+            echo ""
+            echo "### Which file to download"
+            echo "- Most phones: **STRYDE-arm64-v8a-${VER}.apk**"
+            echo "- All other Android phones: **STRYDE-${VER}.apk**"
+          } > release/RELEASE_NOTES.md
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.meta.outputs.version }}
+          name: STRYDE ${{ steps.meta.outputs.version }}
+          body_path: release/RELEASE_NOTES.md
+          files: |
+            release/STRYDE-${{ steps.meta.outputs.version }}.apk
+            release/STRYDE-arm64-v8a-${{ steps.meta.outputs.version }}.apk
+            release/SHA256SUMS.txt

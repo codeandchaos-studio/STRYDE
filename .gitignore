@@ -1,0 +1,77 @@
+# Flutter, Dart & Pub
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+/build/
+/coverage/
+**/doc/api/
+**/ios/Flutter/.last_build_id
+*.class
+*.log
+*.pyc
+*.swp
+*.symbols
+*.map.json
+app.*.symbols
+app.*.map.json
+migrate_working_dir/
+
+# Android, Gradle & NDK
+.gradle/
+**/android/.gradle/
+**/android/captures/
+**/android/local.properties
+**/android/app/debug/
+**/android/app/profile/
+**/android/app/release/
+**/android/gradlew.bat.bak
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Signing keys & secrets (never commit)
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+android/key.properties
+key.properties
+.env
+.env.*
+!.env.example
+
+# Local build output & review previews
+/release/
+/dist/
+/stryde-preview.html
+/stryde-splash.html
+
+# Node wrapper artifacts
+node_modules/
+npm-debug.log*
+
+# Editors & IDEs
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+*.sublime-workspace
+*.sublime-project
+
+# Operating system files
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.tmp
+*.bak
+*.orig

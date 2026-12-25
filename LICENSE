@@ -1,0 +1,46 @@
+CODE & CHAOS Source-Available View-Only License
+Version 1.0
+
+Copyright (c) 2026 CODE & CHAOS (https://codeandchaos.dpdns.org/)
+All Rights Reserved.
+
+This software and its associated documentation, build scripts, assets, and source
+code (collectively, the "Work") are provided strictly on a view-only,
+source-available basis by CODE & CHAOS.
+
+1. Permitted Uses
+   You may view and read the source code in this repository solely for personal
+   inspection, learning, security verification, and audit purposes. You may
+   download and run official compiled release binaries published by
+   CODE & CHAOS for personal, non-commercial use at no cost.
+
+2. Prohibited Uses
+   Without explicit prior written permission from CODE & CHAOS, you may not:
+   - Copy, clone, fork for redistribution, mirror, or republish the source code
+     or any substantial portion of the Work.
+   - Modify, adapt, create derivative works from, or re-license the Work.
+   - Scrape, extract, or reuse proprietary assets, branding, interface designs,
+     or source files from the Work.
+   - Sell, sublicense, rent, lease, or use the Work or any part of it for
+     commercial purposes.
+   - Reverse-engineer, decompile, or disassemble official compiled binaries,
+     except to the extent expressly permitted by applicable law.
+
+3. Third-Party Data and Assets
+   This license does not restrict rights granted under third-party licenses for
+   bundled third-party datasets, fonts, or libraries listed in CREDITS.md.
+   In particular, exercise dataset content and illustrations from RepDB remain
+   subject to the RepDB Free Tier License (v1.0).
+
+4. Ownership and Reservations
+   All intellectual property rights, repository administration rights, write
+   access, trademark rights, and distribution rights remain exclusively with
+   CODE & CHAOS.
+
+5. No Warranty
+   THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL
+   CODE & CHAOS BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING
+   FROM, OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+   DEALINGS IN THE WORK.

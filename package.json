@@ -1,0 +1,11 @@
+{
+  "name": "stryde-release-scripts",
+  "private": true,
+  "version": "1.0.0",
+  "description": "One-command release scripts for STRYDE.",
+  "scripts": {
+    "release:patch": "powershell -ExecutionPolicy Bypass -File ./scripts/release.ps1 -Bump patch",
+    "release:minor": "powershell -ExecutionPolicy Bypass -File ./scripts/release.ps1 -Bump minor",
+    "release:major": "powershell -ExecutionPolicy Bypass -File ./scripts/release.ps1 -Bump major"
+  }
+}
