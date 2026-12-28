@@ -33,11 +33,13 @@ Widget exerciseThumbWidget(ExerciseRecord? ex, {double size = 54, bool start = f
     child: Container(
       width: size,
       height: size,
-      color: const Color(0xFFEEF1EE),
+      color: const Color(0xFFD8EFFE),
       child: asset != null
           ? Image.asset(
               asset,
-              fit: BoxFit.cover,
+              fit: BoxFit.contain,
+              gaplessPlayback: true,
+              cacheWidth: (size * 3).round(),
               errorBuilder: (c, e, s) => const Icon(Icons.fitness_center, color: StrydeColors.bg),
             )
           : const Icon(Icons.fitness_center, color: StrydeColors.bg),

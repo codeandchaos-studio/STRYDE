@@ -69,27 +69,29 @@ class _AmbientGlowBackdropState extends State<AmbientGlowBackdrop>
     return Stack(
       children: [
         const Positioned.fill(child: ColoredBox(color: StrydeColors.bg)),
-        AnimatedBuilder(
-          animation: _ctrl,
-          builder: (context, _) {
-            final t = _ctrl.value;
-            return Stack(
-              children: [
-                Positioned(
-                  top: -40 + (t * 36),
-                  left: -70 + (t * 44),
-                  child: _glowOrb(240, StrydeColors.accent.withValues(alpha: 0.10)),
-                ),
-                Positioned(
-                  bottom: 20 - (t * 40),
-                  right: -80 + (t * 30),
-                  child: _glowOrb(220, StrydeColors.lightGrey.withValues(alpha: 0.08)),
-                ),
-              ],
-            );
-          },
+        RepaintBoundary(
+          child: AnimatedBuilder(
+            animation: _ctrl,
+            builder: (context, _) {
+              final t = _ctrl.value;
+              return Stack(
+                children: [
+                  Positioned(
+                    top: -40 + (t * 36),
+                    left: -70 + (t * 44),
+                    child: _glowOrb(240, StrydeColors.accent.withValues(alpha: 0.10)),
+                  ),
+                  Positioned(
+                    bottom: 20 - (t * 40),
+                    right: -80 + (t * 30),
+                    child: _glowOrb(220, StrydeColors.lightGrey.withValues(alpha: 0.08)),
+                  ),
+                ],
+              );
+            },
+          ),
         ),
-        widget.child,
+        RepaintBoundary(child: widget.child),
       ],
     );
   }
