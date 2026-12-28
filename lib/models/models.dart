@@ -264,6 +264,7 @@ class ArchivedDay {
   final int setsCompleted;
   final String note;
   final bool shieldUsed;
+  final String feel;
 
   const ArchivedDay({
     this.dayNum = 1,
@@ -276,6 +277,7 @@ class ArchivedDay {
     required this.setsCompleted,
     this.note = '',
     this.shieldUsed = false,
+    this.feel = '',
   });
 
   Map<String, dynamic> toJson() => {
@@ -289,6 +291,7 @@ class ArchivedDay {
         'setsCompleted': setsCompleted,
         'note': note,
         'shieldUsed': shieldUsed,
+        'feel': feel,
       };
 
   factory ArchivedDay.fromJson(Map<String, dynamic> j) => ArchivedDay(
@@ -302,6 +305,7 @@ class ArchivedDay {
         setsCompleted: (j['setsCompleted'] as num?)?.toInt() ?? 0,
         note: (j['note'] ?? '').toString(),
         shieldUsed: j['shieldUsed'] == true,
+        feel: (j['feel'] ?? '').toString(),
       );
 }
 

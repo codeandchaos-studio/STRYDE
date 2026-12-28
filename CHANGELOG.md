@@ -2,6 +2,17 @@
 
 All notable releases of STRYDE are documented here in plain, clear notes.
 
+## 1.1.0 (Guided Workout Flow & Smoother Experience)
+
+- New step-by-step guided workout flow: tap Start Day to move smoothly through meals, exercises, cool-downs, and water checks without returning to the list.
+- Automatic Start and Peak motion loop on exercise slides, with tap-to-pause and clear frame buttons.
+- Two-step Finish and Next buttons inside each exercise slide, plus smooth Sets and Reps counters with zero screen flicker.
+- Clean fullscreen circular cool-down dial with calming tips and an Up Next reminder during the last 10 seconds.
+- Easy, Good, or Hard session feel check-in at the end of each workout, saved to your History.
+- Cleaner Day Training screen: prominent Start Day card with a short guide note, and a collapsible dropdown for the exercise list instead of manual checkboxes.
+- Removed the loading bar from the launch screen so only the crest animation, name, and tagline appear.
+- Smoother scrolling, dropdown animations, and faster image loading across the app.
+
 ## 1.0.0 (Initial Android Release)
 
 - 3-second vector launch animation and 4-step setup capturing name, birth date, body measurements, goal, experience level, program length (1 month to 1 year), start date, and preferred workout time.

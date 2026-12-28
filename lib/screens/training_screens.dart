@@ -11,6 +11,7 @@ class DayTrainingScreen extends StatefulWidget {
   final StrydeStore store;
   final VoidCallback onOpenDrawer;
   final ValueChanged<String> onNavigate;
+  final VoidCallback onStartGuided;
   final ValueChanged<ExerciseRecord> onOpenExercise;
   final void Function(int finishedDay, int nextDay) onDayEnded;
 
@@ -19,6 +20,7 @@ class DayTrainingScreen extends StatefulWidget {
     required this.store,
     required this.onOpenDrawer,
     required this.onNavigate,
+    required this.onStartGuided,
     required this.onOpenExercise,
     required this.onDayEnded,
   });
@@ -29,12 +31,7 @@ class DayTrainingScreen extends StatefulWidget {
 
 class _DayTrainingScreenState extends State<DayTrainingScreen> {
   bool _showAware = false;
-
-  String _fmtTimer(int sec) {
-    final m = (sec ~/ 60).toString().padLeft(2, '0');
-    final s = (sec % 60).toString().padLeft(2, '0');
-    return '$m:$s';
-  }
+  bool _showChecklist = false;
 
   @override
   Widget build(BuildContext context) {
@@ -42,8 +39,15 @@ class _DayTrainingScreenState extends State<DayTrainingScreen> {
     final dp = s.buildCurrentDayPlan();
     final sum = dp.summary;
     final stats = s.dayProgressStats(dp);
+    final doneCount = stats.$1;
+    final totalCount = stats.$2;
     final allDone = stats.$3;
-    final remaining = stats.$2 - stats.$1;
+    final remaining = totalCount - doneCount;
+    final doneFrac = totalCount > 0 ? (doneCount / totalCount).clamp(0.0, 1.0) : 0.0;
+    final ctaLabel = allDone
+        ? 'Review Day ${dp.dayNum}'
+        : (s.dayStarted ? 'Resume Day ${dp.dayNum}' : 'Start Day ${dp.dayNum}');
+    final noteAction = s.dayStarted ? 'Resume Day ${dp.dayNum}' : 'Start Day ${dp.dayNum}';
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 108),
@@ -62,7 +66,12 @@ class _DayTrainingScreenState extends State<DayTrainingScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('Day ${dp.dayNum} Training', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
-                        Text('${fmtShortDate(dp.dateIso)} | Wk ${dp.weekNum}/${sum.totalWeeks}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: StrydeColors.lightGrey)),
+                        Text(
+                          '${fmtShortDate(dp.dateIso)} | Wk ${dp.weekNum}/${sum.totalWeeks}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11, color: StrydeColors.lightGrey),
+                        ),
                       ],
                     ),
                   ),
@@ -77,6 +86,7 @@ class _DayTrainingScreenState extends State<DayTrainingScreen> {
           height: 32,
           child: ListView(
             scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
             children: List.generate(math.min(6, sum.totalWeeks), (i) {
               final wk = i + 1;
               final ph = getWeekPhase(wk, s.experience, s.goal);
@@ -91,58 +101,445 @@ class _DayTrainingScreenState extends State<DayTrainingScreen> {
                 ),
                 child: Text(
                   'Wk $wk: ${ph.title.split(' ').first}',
-                  style: TextStyle(fontSize: 10.5, fontWeight: active ? FontWeight.w700 : FontWeight.w500, color: active ? StrydeColors.accent : StrydeColors.lightGrey),
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                    color: active ? StrydeColors.accent : StrydeColors.lightGrey,
+                  ),
                 ),
               );
             }),
           ),
         ),
-        const SizedBox(height: 10),
-        GlassSurface(
-          highlighted: !dp.isFlexDay,
-          radius: 18,
-          padding: const EdgeInsets.all(14),
-          child: Container(
-            decoration: dp.isFlexDay
-                ? BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                  )
-                : null,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        dp.dayTitle,
-                        style: TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w700,
-                          color: dp.isFlexDay ? StrydeColors.warn : StrydeColors.accent,
+        const SizedBox(height: 12),
+
+        // Hero Start Card (primary action with clear short note)
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: dp.isFlexDay ? const Color(0x6BE0B965) : StrydeColors.accentBorder,
+            ),
+            gradient: RadialGradient(
+              center: const Alignment(0, -1.05),
+              radius: 1.15,
+              colors: [
+                dp.isFlexDay ? const Color(0x28E0B965) : const Color(0x297FFA88),
+                const Color(0xEC171917),
+                const Color(0xF50A0B0A),
+              ],
+              stops: const [0.0, 0.55, 1.0],
+            ),
+            boxShadow: const [
+              BoxShadow(color: Color(0x60000000), blurRadius: 24, offset: Offset(0, 10)),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          dp.dayTitle,
+                          style: TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w700,
+                            color: dp.isFlexDay ? StrydeColors.warn : StrydeColors.accent,
+                          ),
                         ),
+                        const SizedBox(height: 3),
+                        Text(
+                          dp.dayNote,
+                          style: const TextStyle(fontSize: 11.5, color: StrydeColors.lightGrey, height: 1.38),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  StrydeTag(s.workoutSlot),
+                ],
+              ),
+              const SizedBox(height: 9),
+              Text(
+                'Target: ${sum.calories} kcal  |  ${sum.proteinG}g protein  |  ${(sum.waterMl / 1000).toStringAsFixed(1)}L water',
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: StrydeColors.white),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: doneFrac,
+                        minHeight: 6,
+                        backgroundColor: StrydeColors.lightGrey.withValues(alpha: 0.16),
+                        valueColor: const AlwaysStoppedAnimation(StrydeColors.accent),
                       ),
                     ),
-                    StrydeTag(s.workoutSlot),
+                  ),
+                  const SizedBox(width: 9),
+                  Text(
+                    '$doneCount/$totalCount done',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: allDone ? StrydeColors.accent : StrydeColors.lightGrey,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(15),
+                  boxShadow: const [
+                    BoxShadow(color: Color(0x367FFA88), blurRadius: 20, offset: Offset(0, 6)),
                   ],
                 ),
-                const SizedBox(height: 4),
-                Text(dp.dayNote, style: const TextStyle(fontSize: 11.5, color: StrydeColors.lightGrey)),
-                const SizedBox(height: 6),
-                Text(
-                  'Target: ${sum.calories} kcal  |  ${sum.proteinG}g protein  |  ${(sum.waterMl / 1000).toStringAsFixed(1)}L water',
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: StrydeColors.white),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: StrydePrimaryButton(
+                    label: ctaLabel,
+                    icon: Icons.play_arrow_rounded,
+                    padding: const EdgeInsets.symmetric(vertical: 15),
+                    onTap: () {
+                      s.dayStarted = true;
+                      s.save();
+                      widget.onStartGuided();
+                    },
+                  ),
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+                decoration: BoxDecoration(
+                  color: const Color(0x127FFA88),
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(color: const Color(0x2E7FFA88)),
+                ),
+                child: Text(
+                  allDone
+                      ? 'Every step for Day ${dp.dayNum} is finished. Tap End Day ${dp.dayNum} below when you are ready.'
+                      : (s.dayStarted
+                          ? 'Tap Resume Day ${dp.dayNum} to continue your guided workout flow, sets & reps, cool-down dial, and meal checks.'
+                          : 'Tap Start Day ${dp.dayNum} above to launch the guided workout flow with auto motion demos, sets & reps, cool-down dial, and meal checks.'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 11, height: 1.42, color: StrydeColors.lightGrey),
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 9),
-        // Collapsible Be Aware Today tips
-        GlassSurface(
-          radius: 15,
+        const SizedBox(height: 12),
+
+        // Collapsible Read-Only Dropdown (collapsed by default, zero toggles)
+        Container(
+          decoration: BoxDecoration(
+            color: StrydeColors.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: StrydeColors.borderStrong),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              InkWell(
+                onTap: () => setState(() => _showChecklist = !_showChecklist),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: const Color(0x1E7FFA88),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0x387FFA88)),
+                        ),
+                        child: const Icon(Icons.fitness_center_rounded, size: 17, color: StrydeColors.accent),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              "Today's Exercise List & Steps",
+                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${dp.exCount} exercises | ${s.cooldownMin}m cool-down | ${dp.steps.length} total steps',
+                              style: const TextStyle(fontSize: 10.5, color: StrydeColors.lightGrey),
+                            ),
+                          ],
+                        ),
+                      ),
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        width: 28,
+                        height: 28,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: const Color(0x0DFFFFFF),
+                          borderRadius: BorderRadius.circular(9),
+                          border: Border.all(color: _showChecklist ? StrydeColors.accentBorder : StrydeColors.border),
+                        ),
+                        child: AnimatedRotation(
+                          turns: _showChecklist ? 0.5 : 0.0,
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                          child: Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 18,
+                            color: _showChecklist ? StrydeColors.accent : StrydeColors.lightGrey,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: !_showChecklist
+                    ? const SizedBox(width: double.infinity)
+                    : Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
+                        decoration: const BoxDecoration(
+                          color: Color(0x6B0A0B0A),
+                          border: Border(top: BorderSide(color: StrydeColors.border)),
+                        ),
+                        child: Column(
+                          children: [
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                              margin: const EdgeInsets.only(bottom: 10),
+                              decoration: BoxDecoration(
+                                color: const Color(0x09FFFFFF),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: StrydeColors.border),
+                              ),
+                              child: Text(
+                                'List view only. Complete every exercise, cool-down, and meal inside the guided flow using $noteAction above.',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(fontSize: 10.5, height: 1.4, color: StrydeColors.lightGrey),
+                              ),
+                            ),
+                            ...dp.steps.map((st) {
+                              final done = s.isStepDone(dp.dayNum, st.id);
+                              if (st.kind == 'cooldown') {
+                                return Container(
+                                  margin: const EdgeInsets.only(left: 16, bottom: 8),
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: done ? const Color(0x0F7FFA88) : const Color(0x0BB3BCB5),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: done ? StrydeColors.accentBorder : const Color(0x33B3BCB5)),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          '${st.title} (${st.coolMin}m)',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 10.5,
+                                            color: done ? StrydeColors.accent : StrydeColors.lightGrey,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      _statusBadge(done ? 'Done' : 'Auto dial', done),
+                                    ],
+                                  ),
+                                );
+                              }
+                              if (st.kind == 'ex') {
+                                final ex = st.exId != null ? s.exerciseById(st.exId!) : null;
+                                final cnt = s.getStepCount(dp.dayNum, st);
+                                return InkWell(
+                                  onTap: ex != null ? () => widget.onOpenExercise(ex) : null,
+                                  borderRadius: BorderRadius.circular(13),
+                                  child: Container(
+                                    margin: const EdgeInsets.only(bottom: 7),
+                                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+                                    decoration: BoxDecoration(
+                                      color: done ? const Color(0x107FFA88) : const Color(0xB8171917),
+                                      borderRadius: BorderRadius.circular(13),
+                                      border: Border.all(
+                                        color: done
+                                            ? StrydeColors.accentBorder
+                                            : (st.isExtra ? const Color(0x577FFA88) : StrydeColors.border),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        exerciseThumbWidget(ex, size: 40),
+                                        const SizedBox(width: 9),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                st.title,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w600,
+                                                  decoration: done ? TextDecoration.lineThrough : null,
+                                                  color: done ? StrydeColors.lightGrey : StrydeColors.white,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                '${cnt.$1} sets x ${cnt.$2} ${st.unitLabel.toLowerCase()} | Tap for demo',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(fontSize: 10, color: StrydeColors.lightGrey),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        _statusBadge(done ? 'Done' : 'Next up', done),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              }
+                              return Container(
+                                margin: const EdgeInsets.only(bottom: 7),
+                                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: done ? const Color(0x107FFA88) : const Color(0xB8171917),
+                                  borderRadius: BorderRadius.circular(13),
+                                  border: Border.all(color: done ? StrydeColors.accentBorder : StrydeColors.border),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 40,
+                                      height: 40,
+                                      decoration: BoxDecoration(
+                                        color: const Color(0x1E7FFA88),
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(color: StrydeColors.accentBorder),
+                                      ),
+                                      child: Icon(
+                                        st.kind == 'meal' ? Icons.restaurant_rounded : Icons.water_drop_outlined,
+                                        size: 18,
+                                        color: StrydeColors.accent,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 9),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            st.title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              decoration: done ? TextDecoration.lineThrough : null,
+                                              color: done ? StrydeColors.lightGrey : StrydeColors.white,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            st.detail,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(fontSize: 10, color: StrydeColors.lightGrey),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    _statusBadge(done ? 'Done' : 'Check', done),
+                                  ],
+                                ),
+                              );
+                            }),
+                            const SizedBox(height: 4),
+                            SpringTap(
+                              onTap: dp.moreRemaining < 3
+                                  ? () {}
+                                  : () {
+                                      final added = s.addMoreExercisesForDay(dp.dayNum);
+                                      if (added > 0 && context.mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            backgroundColor: StrydeColors.surface,
+                                            content: Text(
+                                              'Added $added more related exercises with ${s.cooldownMin} min cool-downs.',
+                                              style: const TextStyle(color: StrydeColors.accent),
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                    },
+                              child: Opacity(
+                                opacity: dp.moreRemaining < 3 ? 0.45 : 1.0,
+                                child: Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0x147FFA88),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(color: StrydeColors.accentBorder),
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      '+ More Exercises (+3 Related)${dp.extraCount > 0 ? ' | Added +${dp.extraCount}' : ''}',
+                                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: StrydeColors.accent),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '${dp.moreRemaining} more matching exercises available in the library',
+                              style: const TextStyle(fontSize: 10, color: StrydeColors.darkGrey),
+                            ),
+                          ],
+                        ),
+                      ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // Collapsible Be Aware Today
+        Container(
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+          decoration: BoxDecoration(
+            color: StrydeColors.surface,
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(color: StrydeColors.border),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -151,294 +548,66 @@ class _DayTrainingScreenState extends State<DayTrainingScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('BE AWARE TODAY', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: StrydeColors.warn, letterSpacing: 0.7)),
-                    Text(_showAware ? 'Hide' : 'Show', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: StrydeColors.warn)),
+                    const Text(
+                      'BE AWARE TODAY',
+                      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: StrydeColors.warn, letterSpacing: 0.7),
+                    ),
+                    Text(
+                      _showAware ? 'Hide' : 'Show',
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: StrydeColors.warn),
+                    ),
                   ],
                 ),
               ),
-              if (_showAware) ...[
-                const SizedBox(height: 8),
-                ...dp.awareness.map((a) => Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Text('- $a', style: const TextStyle(fontSize: 11.5, color: StrydeColors.lightGrey, height: 1.35)),
-                    )),
-              ],
+              AnimatedSize(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: !_showAware
+                    ? const SizedBox(width: double.infinity)
+                    : Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: dp.awareness
+                              .map((a) => Padding(
+                                    padding: const EdgeInsets.only(bottom: 4),
+                                    child: Text('- $a', style: const TextStyle(fontSize: 11.5, color: StrydeColors.lightGrey, height: 1.35)),
+                                  ))
+                              .toList(),
+                        ),
+                      ),
+              ),
             ],
           ),
         ),
-        const SizedBox(height: 14),
-        Text(
-          'DAY ${dp.dayNum} CHECKLIST (${dp.exCount} EXERCISES | ${s.cooldownMin}M COOL-DOWN)',
-          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: StrydeColors.lightGrey),
-        ),
-        const SizedBox(height: 8),
-        ...dp.steps.map((st) {
-          final done = s.isStepDone(dp.dayNum, st.id);
-          if (st.kind == 'cooldown') {
-            final isRunning = s.activeCoolStepId == st.id && s.coolSeconds > 0;
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 0, 9),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                decoration: BoxDecoration(
-                  color: done ? StrydeColors.accentDim : const Color(0x0EFFFFFF),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: done ? StrydeColors.accentBorder : StrydeColors.borderStrong,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            st.title,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              color: done ? StrydeColors.accent : StrydeColors.lightGrey,
-                              decoration: done ? TextDecoration.lineThrough : null,
-                            ),
-                          ),
-                          Text(st.detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9.5, color: StrydeColors.darkGrey)),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    SpringTap(
-                      onTap: () => s.startCooldownTimer(dp.dayNum, st),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: isRunning ? StrydeColors.accentDim : StrydeColors.bg,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: isRunning ? StrydeColors.accent : StrydeColors.borderStrong),
-                        ),
-                        child: Text(
-                          isRunning ? _fmtTimer(s.coolSeconds) : 'Start ${st.coolMin}:00',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                            color: isRunning ? StrydeColors.accent : StrydeColors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    _checkBox(done, () => s.toggleStepDone(dp.dayNum, st.id), size: 24),
-                  ],
-                ),
-              ),
-            );
-          }
-
-          if (st.kind == 'ex') {
-            final ex = st.exId != null ? s.exerciseById(st.exId!) : null;
-            final cnt = s.getStepCount(dp.dayNum, st);
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: GlassSurface(
-                highlighted: done,
-                radius: 16,
-                padding: const EdgeInsets.all(10),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        GestureDetector(
-                          onTap: ex != null ? () => widget.onOpenExercise(ex) : null,
-                          child: exerciseThumbWidget(ex, size: 46),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: GestureDetector(
-                            onTap: ex != null ? () => widget.onOpenExercise(ex) : null,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  st.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w600,
-                                    decoration: done ? TextDecoration.lineThrough : null,
-                                  ),
-                                ),
-                                Text(st.detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: StrydeColors.lightGrey)),
-                              ],
-                            ),
-                          ),
-                        ),
-                        if (ex != null)
-                          StrydeGhostButton(
-                            label: 'Demo',
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                            onTap: () => widget.onOpenExercise(ex),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.only(top: 7),
-                      decoration: const BoxDecoration(border: Border(top: BorderSide(color: StrydeColors.border))),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: _countBox(
-                              'SETS',
-                              cnt.$1,
-                              onDec: () => s.adjustStepCount(dp.dayNum, st, deltaSets: -1),
-                              onInc: () => s.adjustStepCount(dp.dayNum, st, deltaSets: 1),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: _countBox(
-                              st.unitLabel.toUpperCase(),
-                              cnt.$2,
-                              onDec: () => s.adjustStepCount(dp.dayNum, st, deltaReps: -1),
-                              onInc: () => s.adjustStepCount(dp.dayNum, st, deltaReps: 1),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          _checkBox(done, () => s.toggleStepDone(dp.dayNum, st.id)),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }
-
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: GlassSurface(
-              highlighted: done,
-              radius: 16,
-              padding: const EdgeInsets.all(10),
-              child: Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: StrydeColors.accentDim,
-                      borderRadius: BorderRadius.circular(11),
-                      border: Border.all(color: StrydeColors.accentBorder),
-                    ),
-                    child: Icon(
-                      st.kind == 'meal' ? Icons.restaurant_rounded : Icons.water_drop_outlined,
-                      size: 20,
-                      color: StrydeColors.accent,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          st.title,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            decoration: done ? TextDecoration.lineThrough : null,
-                          ),
-                        ),
-                        Text(st.detail, style: const TextStyle(fontSize: 10.5, color: StrydeColors.lightGrey)),
-                      ],
-                    ),
-                  ),
-                  _checkBox(done, () => s.toggleStepDone(dp.dayNum, st.id)),
-                ],
-              ),
-            ),
-          );
-        }),
-        const SizedBox(height: 4),
-        SpringTap(
-          onTap: dp.moreRemaining < 3
-              ? () {}
-              : () {
-                  final added = s.addMoreExercisesForDay(dp.dayNum);
-                  if (added > 0 && context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        backgroundColor: StrydeColors.surface,
-                        content: Text('Added $added more related exercises with ${s.cooldownMin} min cool-downs.', style: const TextStyle(color: StrydeColors.accent)),
-                      ),
-                    );
-                  }
-                },
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
-            decoration: BoxDecoration(
-              color: StrydeColors.accentDim,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: StrydeColors.accentBorder),
-            ),
-            child: Center(
-              child: Text(
-                '+ More Exercises (+3 Related)${dp.extraCount > 0 ? ' | Added +${dp.extraCount}' : ''}',
-                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: StrydeColors.accent),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 4),
-        Center(
-          child: Text(
-            '${dp.moreRemaining} more matching exercises available',
-            style: const TextStyle(fontSize: 10, color: StrydeColors.darkGrey),
-          ),
-        ),
         const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: StrydeGhostButton(
-                label: s.dayStarted ? 'Day ${dp.dayNum} Active' : 'Start Day ${dp.dayNum}',
-                active: s.dayStarted,
-                padding: const EdgeInsets.symmetric(vertical: 13),
-                onTap: () {
-                  s.dayStarted = true;
-                  s.save();
-                  setState(() {});
-                },
-              ),
+
+        // Single gated End Day button
+        Opacity(
+          opacity: allDone ? 1.0 : 0.45,
+          child: SizedBox(
+            width: double.infinity,
+            child: StrydePrimaryButton(
+              label: 'End Day ${dp.dayNum}',
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              onTap: () async {
+                if (!allDone) return;
+                final finished = dp.dayNum;
+                final ok = await s.completePlannedDay();
+                if (ok && context.mounted) {
+                  widget.onDayEnded(finished, s.currentDayIndex);
+                }
+              },
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Opacity(
-                opacity: allDone ? 1.0 : 0.45,
-                child: StrydePrimaryButton(
-                  label: 'End Day ${dp.dayNum}',
-                  padding: const EdgeInsets.symmetric(vertical: 13),
-                  onTap: () async {
-                    if (!allDone) return;
-                    final finished = dp.dayNum;
-                    final ok = await s.completePlannedDay();
-                    if (ok && context.mounted) {
-                      widget.onDayEnded(finished, s.currentDayIndex);
-                    }
-                  },
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
         const SizedBox(height: 7),
         Center(
           child: Text(
             allDone
                 ? 'All done! Ending Day ${dp.dayNum} returns you home.'
-                : 'Complete $remaining more item${remaining > 1 ? 's' : ''} to unlock End Day ${dp.dayNum}.',
+                : 'Complete $remaining more item${remaining > 1 ? 's' : ''} in the guided flow to unlock End Day ${dp.dayNum}.',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 10.5, color: allDone ? StrydeColors.accent : StrydeColors.lightGrey),
           ),
@@ -447,64 +616,31 @@ class _DayTrainingScreenState extends State<DayTrainingScreen> {
     );
   }
 
-  Widget _countBox(String label, int val, {required VoidCallback onDec, required VoidCallback onInc}) {
+  Widget _statusBadge(String label, bool done) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
-        color: StrydeColors.bg,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: StrydeColors.borderStrong),
+        color: done ? StrydeColors.accentDim : const Color(0x1AB3BCB5),
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(color: done ? StrydeColors.accentBorder : StrydeColors.border),
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Text(label, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: StrydeColors.lightGrey)),
-          Row(
-            children: [
-              InkWell(
-                onTap: onDec,
-                child: Container(
-                  width: 22,
-                  height: 22,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: const Color(0x14FFFFFF), borderRadius: BorderRadius.circular(6)),
-                  child: const Text('-', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                ),
-              ),
-              SizedBox(
-                width: 24,
-                child: Text('$val', textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-              ),
-              InkWell(
-                onTap: onInc,
-                child: Container(
-                  width: 22,
-                  height: 22,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: const Color(0x14FFFFFF), borderRadius: BorderRadius.circular(6)),
-                  child: const Text('+', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                ),
-              ),
-            ],
+          if (done) ...[
+            const Icon(Icons.check_rounded, size: 11, color: StrydeColors.accent),
+            const SizedBox(width: 3),
+          ],
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 9.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.25,
+              color: done ? StrydeColors.accent : StrydeColors.lightGrey,
+            ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _checkBox(bool done, VoidCallback onTap, {double size = 28}) {
-    return SpringTap(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          color: done ? StrydeColors.accent : StrydeColors.bg,
-          borderRadius: BorderRadius.circular(size * 0.32),
-          border: Border.all(color: done ? StrydeColors.accent : StrydeColors.borderStrong, width: 1.5),
-        ),
-        child: Icon(Icons.check_rounded, size: size * 0.62, color: done ? StrydeColors.accentInk : Colors.transparent),
       ),
     );
   }
@@ -1186,7 +1322,7 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
                 child: Container(
                   height: 220,
                   width: double.infinity,
-                  color: const Color(0xFFEEF1EE),
+                  color: const Color(0xFFD8EFFE),
                   child: Stack(
                     children: [
                       if (asset != null)

@@ -88,6 +88,7 @@ class StrydeStore extends ChangeNotifier {
     WorkoutSet(kind: 'S', weightKg: 40, reps: 12, rpe: '8'),
   ];
   int consecutiveTopHits = 0;
+  String sessionFeel = 'Good';
 
   // History & favorites (starts cleanly empty!)
   int streakDays = 0;
@@ -1063,12 +1064,14 @@ class StrydeStore extends ChangeNotifier {
         setsCompleted: dp.exCount,
         note: dailyNote,
         shieldUsed: shieldActive,
+        feel: sessionFeel,
       ),
     );
     streakDays += 1;
     lifetimeWorkouts += dp.isRestDay ? 0 : 1;
     currentDayIndex = (currentDayIndex + 1).clamp(1, dp.summary.totalDays);
     dayStarted = false;
+    sessionFeel = 'Good';
     workoutsToday = 0;
     waterMl = 0;
     dailyNote = '';

@@ -423,7 +423,7 @@ class HistoryScreen extends StatelessWidget {
                           const SizedBox(height: 2),
                           Text(d.title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                           const SizedBox(height: 3),
-                          Text('${d.calories.round()} kcal | ${d.proteinG.round()}g P | ${(d.waterMl / 1000).toStringAsFixed(1)}L', style: const TextStyle(fontSize: 11, color: StrydeColors.lightGrey)),
+                          Text('${d.calories.round()} kcal | ${d.proteinG.round()}g P | ${(d.waterMl / 1000).toStringAsFixed(1)}L${d.feel.isNotEmpty ? ' | Felt: ${d.feel}' : ''}', style: const TextStyle(fontSize: 11, color: StrydeColors.lightGrey)),
                         ],
                       ),
                     ),

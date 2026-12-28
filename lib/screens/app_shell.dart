@@ -7,6 +7,7 @@ import '../theme/stryde_theme.dart';
 import '../widgets/split_glass_nav.dart';
 import 'core_screens.dart';
 import 'extra_screens.dart';
+import 'guided_flow_screen.dart';
 import 'training_screens.dart';
 
 class StrydeAppShell extends StatefulWidget {
@@ -34,7 +35,7 @@ class _StrydeAppShellState extends State<StrydeAppShell> with WidgetsBindingObse
     SplitGlassNavItem(id: 'settings', label: 'Settings', icon: Icons.settings_rounded),
   ];
 
-  static const _navHideScreens = {'session', 'detail', 'edit_profile', 'eod', 'bodymap'};
+  static const _navHideScreens = {'guided', 'session', 'detail', 'edit_profile', 'eod', 'bodymap'};
 
   @override
   void initState() {
@@ -550,7 +551,22 @@ class _StrydeAppShellState extends State<StrydeAppShell> with WidgetsBindingObse
           store: s,
           onOpenDrawer: openDrawer,
           onNavigate: _go,
+          onStartGuided: () => _go('guided'),
           onOpenExercise: _openExercise,
+          onDayEnded: (dayNum, nextDay) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                backgroundColor: StrydeColors.surface,
+                content: Text('Day $dayNum completed! Next up: Day $nextDay', style: const TextStyle(color: StrydeColors.accent)),
+              ),
+            );
+            _go('today');
+          },
+        );
+      case 'guided':
+        return GuidedFlowScreen(
+          store: s,
+          onExitToTrain: () => _go('train'),
           onDayEnded: (dayNum, nextDay) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
