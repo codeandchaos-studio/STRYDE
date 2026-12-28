@@ -136,25 +136,6 @@ class _StrydeSplashScreenState extends State<StrydeSplashScreen>
                   ),
                 ),
               ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 72,
-                child: Center(
-                  child: SizedBox(
-                    width: 156,
-                    height: 4,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(3),
-                      child: LinearProgressIndicator(
-                        value: _ctrl.value,
-                        backgroundColor: StrydeColors.surface,
-                        valueColor: const AlwaysStoppedAnimation(StrydeColors.accent),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
             ],
           );
         },
