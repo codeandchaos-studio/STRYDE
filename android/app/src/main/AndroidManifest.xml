@@ -37,6 +37,26 @@
             </intent-filter>
         </receiver>
 
+        <receiver
+            android:name=".SundayCheckInReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="org.codeandchaos.stryde.SUNDAY_CHECKIN_REMINDER"/>
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".StrydeWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+                <action android:name="org.codeandchaos.stryde.WIDGET_ADD_WATER"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/stryde_widget_info"/>
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

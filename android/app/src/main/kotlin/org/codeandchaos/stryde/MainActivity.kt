@@ -50,6 +50,38 @@ class MainActivity : FlutterActivity() {
                     scheduleDailyReminder(this, hour, minute, enabled)
                     result.success(true)
                 }
+                "scheduleSundayCheckIn" -> {
+                    val enabled = call.argument<Boolean>("enabled") ?: true
+                    scheduleSundayReminder(this, enabled)
+                    result.success(true)
+                }
+                "updateWidget" -> {
+                    val prefs = getSharedPreferences(StrydeWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
+                    prefs.edit()
+                        .putInt("dayNum", call.argument<Int>("dayNum") ?: 1)
+                        .putInt("done", call.argument<Int>("done") ?: 0)
+                        .putInt("total", call.argument<Int>("total") ?: 12)
+                        .putBoolean("dayStarted", call.argument<Boolean>("dayStarted") ?: false)
+                        .putInt("steps", call.argument<Int>("steps") ?: 0)
+                        .putInt("stepsTarget", call.argument<Int>("stepsTarget") ?: 8000)
+                        .putInt("cal", call.argument<Int>("cal") ?: 0)
+                        .putInt("calTarget", call.argument<Int>("calTarget") ?: 2200)
+                        .putInt("protein", call.argument<Int>("protein") ?: 0)
+                        .putInt("proteinTarget", call.argument<Int>("proteinTarget") ?: 148)
+                        .putInt("waterMl", call.argument<Int>("waterMl") ?: 0)
+                        .putInt("waterTargetMl", call.argument<Int>("waterTargetMl") ?: 3000)
+                        .apply()
+                    StrydeWidgetProvider.updateAll(this)
+                    result.success(true)
+                }
+                "consumeWidgetWater" -> {
+                    val prefs = getSharedPreferences(StrydeWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
+                    val pending = prefs.getInt("pendingWaterMl", 0)
+                    if (pending > 0) {
+                        prefs.edit().putInt("pendingWaterMl", 0).apply()
+                    }
+                    result.success(pending)
+                }
                 "vibrate" -> {
                     val ms = (call.argument<Int>("ms") ?: 120).toLong()
                     triggerVibration(ms)
@@ -287,6 +319,15 @@ class MainActivity : FlutterActivity() {
             }
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             nm.createNotificationChannel(channel)
+
+            val sundayChannel = NotificationChannel(
+                SundayCheckInReceiver.CHANNEL_ID,
+                "Sunday Body Check-In",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Weekly Sunday progress photo and measurement reminder"
+            }
+            nm.createNotificationChannel(sundayChannel)
         }
     }
 
@@ -335,6 +376,39 @@ class MainActivity : FlutterActivity() {
                 AlarmManager.RTC_WAKEUP,
                 cal.timeInMillis,
                 AlarmManager.INTERVAL_DAY,
+                pi
+            )
+        }
+
+        fun scheduleSundayReminder(context: Context, enabled: Boolean) {
+            val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val intent = Intent(context, SundayCheckInReceiver::class.java).apply {
+                action = SundayCheckInReceiver.ACTION_SUNDAY_REMINDER
+            }
+            val pi = PendingIntent.getBroadcast(
+                context,
+                1002,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            am.cancel(pi)
+            if (!enabled) return
+
+            val cal = Calendar.getInstance().apply {
+                set(Calendar.DAY_OF_WEEK, Calendar.SUNDAY)
+                set(Calendar.HOUR_OF_DAY, 10)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+                if (before(Calendar.getInstance())) {
+                    add(Calendar.DAY_OF_YEAR, 7)
+                }
+            }
+
+            am.setInexactRepeating(
+                AlarmManager.RTC_WAKEUP,
+                cal.timeInMillis,
+                AlarmManager.INTERVAL_DAY * 7,
                 pi
             )
         }
