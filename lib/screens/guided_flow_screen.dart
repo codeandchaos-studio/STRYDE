@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../data/plan_engine.dart';
 import '../data/stryde_store.dart';
 import '../models/models.dart';
@@ -44,7 +45,6 @@ class _GuidedFlowScreenState extends State<GuidedFlowScreen> {
   int _coolSec = 0;
   int _coolTotal = 300;
 
-  // Local step cache prevents unnecessary outer ListenableBuilder flicker
   late DayPlan _dp;
 
   @override
@@ -154,12 +154,86 @@ class _GuidedFlowScreenState extends State<GuidedFlowScreen> {
     if (_idx > 0) _enterStep(_idx - 1);
   }
 
-  void _markCurrentAndAdvance({required bool markDone}) {
+  void _markCurrentAndAdvance() {
     final st = _dp.steps[_idx];
-    if (markDone && !widget.store.isStepDone(_dp.dayNum, st.id)) {
+    if (!widget.store.isStepDone(_dp.dayNum, st.id)) {
       widget.store.toggleStepDone(_dp.dayNum, st.id);
     }
     _advance();
+  }
+
+  void _showHonestyWarning(String stepLabel) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      barrierColor: const Color(0xD9050605),
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 22),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: const Color(0xADD66558), width: 1.4),
+            gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFA201210), Color(0xFC0A0B0A)],
+            ),
+            boxShadow: const [BoxShadow(color: Color(0xB8000000), blurRadius: 42)],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 58,
+                height: 58,
+                decoration: BoxDecoration(
+                  color: const Color(0x28D66558),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: const Color(0x80D66558)),
+                ),
+                child: const Icon(Icons.warning_amber_rounded, size: 30, color: StrydeColors.danger),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0x20D66558),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0x73D66558)),
+                ),
+                child: const Text(
+                  'NO SHORTCUTS',
+                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.7, color: StrydeColors.danger),
+                ),
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'Stay honest. Do not cheat.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 9),
+              Text(
+                'You cannot skip $stepLabel. Be conscientious and finish the target you committed to. Every completed set builds the real result.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 12.5, color: StrydeColors.lightGrey, height: 1.5),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: StrydePrimaryButton(
+                  label: 'Go Back & Finish',
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  onTap: () => Navigator.pop(ctx),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   String _fmtTimer(int sec) {
@@ -174,7 +248,7 @@ class _GuidedFlowScreenState extends State<GuidedFlowScreen> {
     final totalSteps = _dp.steps.length;
     final st = _dp.steps[_idx.clamp(0, totalSteps - 1)];
 
-    // PURE MINIMAL FULLSCREEN CIRCULAR COOL-DOWN DIAL
+    // PURE MINIMAL FULLSCREEN CIRCULAR COOL-DOWN DIAL (no free skip inside screen)
     if (!_done && st.kind == 'cooldown') {
       final frac = _coolTotal > 0 ? (_coolSec / _coolTotal).clamp(0.0, 1.0) : 0.0;
       final quote = _cooldownQuotes[_idx % _cooldownQuotes.length];
@@ -297,26 +371,6 @@ class _GuidedFlowScreenState extends State<GuidedFlowScreen> {
                     ),
                   ),
                 ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 22,
-                  child: Center(
-                    child: TextButton(
-                      onPressed: () {
-                        _stopCool();
-                        if (!s.isStepDone(_dp.dayNum, st.id)) {
-                          s.toggleStepDone(_dp.dayNum, st.id);
-                        }
-                        _advance();
-                      },
-                      child: const Text(
-                        'Skip Cool-Down',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: StrydeColors.darkGrey),
-                      ),
-                    ),
-                  ),
-                ),
               ],
             ),
           ),
@@ -333,7 +387,6 @@ class _GuidedFlowScreenState extends State<GuidedFlowScreen> {
           padding: const EdgeInsets.fromLTRB(18, 14, 18, 20),
           child: Column(
             children: [
-              // Pinned Top Bar
               Row(
                 children: [
                   Opacity(
@@ -374,18 +427,224 @@ class _GuidedFlowScreenState extends State<GuidedFlowScreen> {
                 ],
               ),
               const SizedBox(height: 14),
-              // Slide Content (no slide-replay flicker on counter or Finish->Next taps)
               Expanded(
                 child: _done
                     ? _buildFinishSlide(s)
-                    : (st.kind == 'meal' || st.kind == 'water')
-                        ? _buildCheckSlide(st)
-                        : _buildExerciseSlide(s, st),
+                    : st.kind == 'steps'
+                        ? _buildStepsSlide(s, st)
+                        : st.kind == 'mwater'
+                            ? _buildMorningWaterSlide(s, st)
+                            : (st.kind == 'meal' || st.kind == 'water')
+                                ? _buildCheckSlide(st)
+                                : _buildExerciseSlide(s, st),
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  // SLIDE 1: MANDATORY MORNING STEPS & CARDIO
+  Widget _buildStepsSlide(StrydeStore s, DayStep st) {
+    final target = st.targetSteps > 0 ? st.targetSteps : _dp.summary.stepsTarget;
+    final cur = s.stepsToday;
+    final frac = (cur / target).clamp(0.0, 1.0);
+    final reached = cur >= target;
+    final fmt = NumberFormat('#,###');
+
+    return Column(
+      children: [
+        Expanded(
+          child: Center(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 76,
+                    height: 76,
+                    decoration: BoxDecoration(
+                      color: StrydeColors.accentDim,
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(color: StrydeColors.accentBorder),
+                    ),
+                    child: const Icon(Icons.directions_walk_rounded, size: 36, color: StrydeColors.accent),
+                  ),
+                  const SizedBox(height: 16),
+                  const StrydeTag('Mandatory Morning Step 1', solid: true),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'Morning Steps & Cardio',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Always done in the morning first, regardless of your workout slot. Best for steady fat burn and focus.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12.5, color: StrydeColors.lightGrey, height: 1.45),
+                  ),
+                  const SizedBox(height: 18),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(15),
+                    decoration: BoxDecoration(
+                      color: StrydeColors.surface,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: StrydeColors.accentBorder),
+                    ),
+                    child: Column(
+                      children: [
+                        Text(
+                          'TARGET: ${fmt.format(target)} STEPS',
+                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: StrydeColors.lightGrey),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          fmt.format(cur),
+                          style: const TextStyle(
+                            fontSize: 34,
+                            fontWeight: FontWeight.w800,
+                            color: StrydeColors.accent,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: LinearProgressIndicator(
+                            value: frac,
+                            minHeight: 7,
+                            backgroundColor: StrydeColors.lightGrey.withValues(alpha: 0.16),
+                            valueColor: const AlwaysStoppedAnimation(StrydeColors.accent),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: StrydeGhostButton(
+                                label: '-500',
+                                onTap: () {
+                                  s.adjustSteps(-500);
+                                  setState(() {});
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: StrydeGhostButton(
+                                label: '+1,000',
+                                onTap: () {
+                                  s.adjustSteps(1000);
+                                  setState(() {});
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              flex: 2,
+                              child: StrydeGhostButton(
+                                label: 'Done All',
+                                active: true,
+                                onTap: () {
+                                  s.setSteps(target);
+                                  setState(() {});
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: _skipBtn('Not Done', () => _showHonestyWarning('${fmt.format(target)} morning steps')),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: StrydePrimaryButton(
+                label: reached ? 'Complete & Next' : 'Finish Steps',
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                onTap: () {
+                  if (s.stepsToday < target) {
+                    _showHonestyWarning('${fmt.format(target)} morning steps');
+                    return;
+                  }
+                  _markCurrentAndAdvance();
+                },
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  // SLIDE 2: MANDATORY PRE-MEAL MORNING WATER
+  Widget _buildMorningWaterSlide(StrydeStore s, DayStep st) {
+    final ml = st.targetMl > 0 ? st.targetMl : _dp.summary.morningWaterMl;
+    return Column(
+      children: [
+        Expanded(
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 76,
+                  height: 76,
+                  decoration: BoxDecoration(
+                    color: StrydeColors.accentDim,
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: StrydeColors.accentBorder),
+                  ),
+                  child: const Icon(Icons.water_drop_outlined, size: 36, color: StrydeColors.accent),
+                ),
+                const SizedBox(height: 16),
+                const StrydeTag('Mandatory Step 2 | Before Food', accented: true),
+                const SizedBox(height: 12),
+                Text(
+                  'Drink $ml ml (${(ml / 1000).toStringAsFixed(2)} L) before eating anything',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.25),
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  'Calculated from your weight, age, sex, and training load. Take this right after your morning steps before your first meal.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12.5, color: StrydeColors.lightGrey, height: 1.45),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Row(
+          children: [
+            Expanded(child: _skipBtn('Skip', () => _showHonestyWarning('morning water'))),
+            const SizedBox(width: 10),
+            Expanded(
+              child: StrydePrimaryButton(
+                label: 'Yes, Drank $ml ml',
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                onTap: () {
+                  if (s.waterMl < ml) s.adjustWater(ml - s.waterMl);
+                  _markCurrentAndAdvance();
+                },
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -423,8 +682,8 @@ class _GuidedFlowScreenState extends State<GuidedFlowScreen> {
                   constraints: const BoxConstraints(maxWidth: 280),
                   child: Text(
                     allDone
-                        ? 'Every exercise, cool-down, meal, and water step is checked off.'
-                        : 'Completed ${stats.$1} of ${stats.$2} steps. ${rem.length} item${rem.length > 1 ? 's' : ''} left (${rem.take(2).map((r) => r.title).join(', ')}${rem.length > 2 ? '...' : ''}).',
+                        ? 'Every step, water check, meal, exercise, and cool-down is completed.'
+                        : 'Completed ${stats.$1} of ${stats.$2} steps. Finish the remaining ${rem.length} item${rem.length > 1 ? 's' : ''} to unlock End Day ${_dp.dayNum}.',
                     textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 13, color: StrydeColors.lightGrey, height: 1.45),
                   ),
@@ -486,7 +745,7 @@ class _GuidedFlowScreenState extends State<GuidedFlowScreen> {
                   },
                 )
               : StrydePrimaryButton(
-                  label: 'Back to Checklist',
+                  label: 'Back to Plan',
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   onTap: widget.onExitToTrain,
                 ),
@@ -497,7 +756,9 @@ class _GuidedFlowScreenState extends State<GuidedFlowScreen> {
 
   Widget _buildCheckSlide(DayStep st) {
     final isWater = st.kind == 'water';
-    final qTitle = isWater ? 'Have you reached your water goal?' : 'Have you completed your ${st.title}?';
+    final qTitle = isWater
+        ? 'Have you completed your ${(_dp.summary.waterMl / 1000).toStringAsFixed(1)}L daily water?'
+        : 'Have you completed your ${st.title}?';
     return Column(
       children: [
         Expanded(
@@ -520,14 +781,14 @@ class _GuidedFlowScreenState extends State<GuidedFlowScreen> {
                   ),
                 ),
                 const SizedBox(height: 18),
-                StrydeTag(isWater ? 'Hydration Check' : 'Meal Check', accented: true),
+                StrydeTag(isWater ? 'Daily Hydration Check' : 'Meal Check', accented: true),
                 const SizedBox(height: 12),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 300),
                   child: Text(
                     qTitle,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w700, height: 1.25),
+                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.25),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -545,41 +806,22 @@ class _GuidedFlowScreenState extends State<GuidedFlowScreen> {
         ),
         Row(
           children: [
-            Expanded(
-              child: SpringTap(
-                onTap: () => _markCurrentAndAdvance(markDone: false),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: const Color(0x10FFFFFF),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: StrydeColors.borderStrong),
-                  ),
-                  child: const Text('No', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: StrydeColors.lightGrey)),
-                ),
-              ),
-            ),
+            Expanded(child: _skipBtn('Skip', () => _showHonestyWarning(st.title.toLowerCase()))),
             const SizedBox(width: 10),
             Expanded(
               child: StrydePrimaryButton(
-                label: 'Yes',
+                label: 'Yes, Completed',
                 padding: const EdgeInsets.symmetric(vertical: 14),
-                onTap: () => _markCurrentAndAdvance(markDone: true),
+                onTap: _markCurrentAndAdvance,
               ),
             ),
           ],
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'Tapping Yes checks it off automatically and moves forward',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 10.5, color: StrydeColors.darkGrey),
         ),
       ],
     );
   }
 
+  // EXERCISE SLIDE: Auto Start/Peak Loop + LOCKED Auto-Calculated Targets + Finish -> Next
   Widget _buildExerciseSlide(StrydeStore s, DayStep st) {
     final ex = st.exId != null ? s.exerciseById(st.exId!) : null;
     final cnt = s.getStepCount(_dp.dayNum, st);
@@ -698,33 +940,11 @@ class _GuidedFlowScreenState extends State<GuidedFlowScreen> {
                 Row(
                   children: [
                     Expanded(
-                      child: _bigStepper(
-                        'SETS',
-                        cnt.$1,
-                        onDec: () {
-                          s.adjustStepCount(_dp.dayNum, st, deltaSets: -1);
-                          setState(() {});
-                        },
-                        onInc: () {
-                          s.adjustStepCount(_dp.dayNum, st, deltaSets: 1);
-                          setState(() {});
-                        },
-                      ),
+                      child: _lockedCard('SETS (FIXED)', '${cnt.$1}', 'Auto-calculated for you'),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: _bigStepper(
-                        st.unitLabel.toUpperCase(),
-                        cnt.$2,
-                        onDec: () {
-                          s.adjustStepCount(_dp.dayNum, st, deltaReps: -1);
-                          setState(() {});
-                        },
-                        onInc: () {
-                          s.adjustStepCount(_dp.dayNum, st, deltaReps: 1);
-                          setState(() {});
-                        },
-                      ),
+                      child: _lockedCard('${st.unitLabel.toUpperCase()} (FIXED)', '${cnt.$2}', 'Complete all ${st.unitLabel.toLowerCase()}'),
                     ),
                   ],
                 ),
@@ -733,26 +953,67 @@ class _GuidedFlowScreenState extends State<GuidedFlowScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        SizedBox(
-          width: double.infinity,
-          child: StrydePrimaryButton(
-            label: _exFinished ? 'Next' : 'Finish',
-            icon: _exFinished ? Icons.arrow_forward_rounded : null,
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            onTap: () {
-              if (!_exFinished) {
-                if (!s.isStepDone(_dp.dayNum, st.id)) {
-                  s.toggleStepDone(_dp.dayNum, st.id);
-                }
-                setState(() => _exFinished = true);
-              } else {
-                _stopMotion();
-                _advance();
-              }
-            },
-          ),
+        Row(
+          children: [
+            Expanded(child: _skipBtn('Skip', () => _showHonestyWarning('this exercise'))),
+            const SizedBox(width: 10),
+            Expanded(
+              child: StrydePrimaryButton(
+                label: _exFinished ? 'Next' : 'Finish',
+                icon: _exFinished ? Icons.arrow_forward_rounded : null,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                onTap: () {
+                  if (!_exFinished) {
+                    if (!s.isStepDone(_dp.dayNum, st.id)) {
+                      s.toggleStepDone(_dp.dayNum, st.id);
+                    }
+                    setState(() => _exFinished = true);
+                  } else {
+                    _stopMotion();
+                    _advance();
+                  }
+                },
+              ),
+            ),
+          ],
         ),
       ],
+    );
+  }
+
+  Widget _skipBtn(String label, VoidCallback onTap) {
+    return SpringTap(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: const Color(0x10FFFFFF),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: StrydeColors.borderStrong),
+        ),
+        child: Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: StrydeColors.lightGrey)),
+      ),
+    );
+  }
+
+  Widget _lockedCard(String label, String val, String sub) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 13),
+      decoration: BoxDecoration(
+        color: StrydeColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: StrydeColors.borderStrong),
+      ),
+      child: Column(
+        children: [
+          Text(label, style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: StrydeColors.lightGrey)),
+          const SizedBox(height: 5),
+          Text(val, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: StrydeColors.white, fontFeatures: [FontFeature.tabularFigures()])),
+          const SizedBox(height: 3),
+          Text(sub, style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: StrydeColors.accent)),
+        ],
+      ),
     );
   }
 
@@ -774,60 +1035,6 @@ class _GuidedFlowScreenState extends State<GuidedFlowScreen> {
             color: active ? StrydeColors.accentInk : StrydeColors.white,
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _bigStepper(String label, int val, {required VoidCallback onDec, required VoidCallback onInc}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
-      decoration: BoxDecoration(
-        color: StrydeColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: StrydeColors.borderStrong),
-      ),
-      child: Column(
-        children: [
-          Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.9, color: StrydeColors.lightGrey)),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              SpringTap(
-                onTap: onDec,
-                child: Container(
-                  width: 36,
-                  height: 36,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: StrydeColors.bg,
-                    borderRadius: BorderRadius.circular(11),
-                    border: Border.all(color: StrydeColors.borderStrong),
-                  ),
-                  child: const Text('-', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-                ),
-              ),
-              Text(
-                '$val',
-                style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()]),
-              ),
-              SpringTap(
-                onTap: onInc,
-                child: Container(
-                  width: 36,
-                  height: 36,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: StrydeColors.bg,
-                    borderRadius: BorderRadius.circular(11),
-                    border: Border.all(color: StrydeColors.borderStrong),
-                  ),
-                  child: const Text('+', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-                ),
-              ),
-            ],
-          ),
-        ],
       ),
     );
   }

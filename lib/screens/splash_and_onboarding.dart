@@ -838,23 +838,23 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
         ),
         const SizedBox(height: 6),
         Text(
-          '${s.planMonths == 12 ? '1-Year' : '${s.planMonths}-Month'} ${s.experience} ${s.goal} | ${s.workoutSlot} workouts.',
-          style: const TextStyle(fontSize: 13, color: StrydeColors.lightGrey),
+          'Personalized for ${s.age}y ${s.gender}, ${s.heightCm.round()} cm, ${s.toDisplayWeight(s.weightKg)} ${s.unit} | ${s.experience} ${s.goal}.',
+          style: const TextStyle(fontSize: 12.5, color: StrydeColors.lightGrey),
         ),
         const SizedBox(height: 16),
         Row(
           children: [
-            Expanded(child: _sumTile('Total Days', '${sum.totalDays}', '${sum.totalWeeks} weeks', highlight: true)),
+            Expanded(child: _sumTile('Morning Steps', '${sum.stepsTarget}', 'daily goal (before food)', highlight: true)),
             const SizedBox(width: 9),
-            Expanded(child: _sumTile('Calories', '${sum.calories}', 'kcal / day')),
+            Expanded(child: _sumTile('Calorie Range', '${sum.calLow}-${sum.calHigh}', 'target ${sum.calories} kcal / day')),
           ],
         ),
         const SizedBox(height: 9),
         Row(
           children: [
-            Expanded(child: _sumTile('Protein / Day', '${sum.proteinG}g', 'M ${sum.mornP} | A ${sum.aftP} | E ${sum.eveP}')),
+            Expanded(child: _sumTile('Protein Range', '${sum.proteinMin}-${sum.proteinMax}g', 'M ${sum.mornP} | A ${sum.aftP} | E ${sum.eveP}g')),
             const SizedBox(width: 9),
-            Expanded(child: _sumTile('Water / Day', '${(sum.waterMl / 1000).toStringAsFixed(1)}L', 'daily goal')),
+            Expanded(child: _sumTile('Water / Day', '${(sum.waterMl / 1000).toStringAsFixed(1)}L', '${sum.waterMl} ml (${sum.morningWaterMl} ml AM)')),
           ],
         ),
         const SizedBox(height: 10),
@@ -864,16 +864,11 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('ALL-DAY MEAL SPLIT', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: StrydeColors.accent, letterSpacing: 0.7)),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(child: _mealSlot('Morning', '${sum.mornP}g', sum.mornMeal)),
-                  const SizedBox(width: 6),
-                  Expanded(child: _mealSlot('Afternoon', '${sum.aftP}g', sum.aftMeal)),
-                  const SizedBox(width: 6),
-                  Expanded(child: _mealSlot('Evening', '${sum.eveP}g', sum.eveMeal)),
-                ],
+              const Text('DAILY MORNING ORDER', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: StrydeColors.accent, letterSpacing: 0.7)),
+              const SizedBox(height: 5),
+              Text(
+                '1. Morning Steps (${sum.stepsTarget}) -> 2. Pre-Meal Water (${sum.morningWaterMl} ml) -> 3. Morning Meal (${sum.mornP}g P) -> 4. Auto-Set Workout',
+                style: const TextStyle(fontSize: 11.5, color: StrydeColors.lightGrey, height: 1.4),
               ),
             ],
           ),
@@ -889,7 +884,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('WEEK 1 FOCUS', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: StrydeColors.accent, letterSpacing: 0.7)),
+                    Text('WEEK 1 FOCUS (${sum.totalDays} DAYS)', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: StrydeColors.accent, letterSpacing: 0.7)),
                     const SizedBox(height: 2),
                     Text(wk1.title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
                   ],
@@ -937,27 +932,6 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
           Text(val, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: highlight ? StrydeColors.accent : StrydeColors.white)),
           const SizedBox(height: 2),
           Text(sub, style: const TextStyle(fontSize: 10.5, color: StrydeColors.lightGrey)),
-        ],
-      ),
-    );
-  }
-
-  Widget _mealSlot(String time, String pro, String desc) {
-    return Container(
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: StrydeColors.bg,
-        borderRadius: BorderRadius.circular(11),
-        border: Border.all(color: StrydeColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(time.toUpperCase(), style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: StrydeColors.accent)),
-          const SizedBox(height: 2),
-          Text(pro, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 2),
-          Text(desc, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9.5, color: StrydeColors.lightGrey, height: 1.2)),
         ],
       ),
     );

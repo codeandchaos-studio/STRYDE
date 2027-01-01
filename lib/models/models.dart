@@ -253,6 +253,54 @@ class WeightCheckIn {
       );
 }
 
+class WeeklyCheckIn {
+  final int weekNum;
+  final String dateIso;
+  final double kg;
+  final double chest;
+  final double waist;
+  final double shoulders;
+  final String frontPhotoPath;
+  final String backPhotoPath;
+  final String sidePhotoPath;
+
+  const WeeklyCheckIn({
+    required this.weekNum,
+    required this.dateIso,
+    required this.kg,
+    this.chest = 0,
+    this.waist = 0,
+    this.shoulders = 0,
+    this.frontPhotoPath = '',
+    this.backPhotoPath = '',
+    this.sidePhotoPath = '',
+  });
+
+  Map<String, dynamic> toJson() => {
+        'weekNum': weekNum,
+        'dateIso': dateIso,
+        'kg': kg,
+        'chest': chest,
+        'waist': waist,
+        'shoulders': shoulders,
+        'frontPhotoPath': frontPhotoPath,
+        'backPhotoPath': backPhotoPath,
+        'sidePhotoPath': sidePhotoPath,
+      };
+
+  factory WeeklyCheckIn.fromJson(Map<String, dynamic> j) => WeeklyCheckIn(
+        weekNum: (j['weekNum'] as num?)?.toInt() ?? 1,
+        dateIso: (j['dateIso'] ?? '').toString(),
+        kg: (j['kg'] as num?)?.toDouble() ?? 70,
+        chest: (j['chest'] as num?)?.toDouble() ?? 0,
+        waist: (j['waist'] as num?)?.toDouble() ?? 0,
+        shoulders: (j['shoulders'] as num?)?.toDouble() ?? 0,
+        frontPhotoPath: (j['frontPhotoPath'] ?? '').toString(),
+        backPhotoPath: (j['backPhotoPath'] ?? '').toString(),
+        sidePhotoPath: (j['sidePhotoPath'] ?? '').toString(),
+      );
+}
+
 class ArchivedDay {
   final int dayNum;
   final String date;

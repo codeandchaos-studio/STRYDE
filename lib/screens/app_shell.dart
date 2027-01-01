@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../data/plan_engine.dart';
 import '../data/stryde_store.dart';
 import '../models/models.dart';
@@ -35,7 +36,7 @@ class _StrydeAppShellState extends State<StrydeAppShell> with WidgetsBindingObse
     SplitGlassNavItem(id: 'settings', label: 'Settings', icon: Icons.settings_rounded),
   ];
 
-  static const _navHideScreens = {'guided', 'session', 'detail', 'edit_profile', 'eod', 'bodymap'};
+  static const _navHideScreens = {'guided', 'session', 'detail', 'edit_profile', 'eod', 'bodymap', 'body'};
 
   @override
   void initState() {
@@ -61,12 +62,26 @@ class _StrydeAppShellState extends State<StrydeAppShell> with WidgetsBindingObse
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // If the user just granted "Install unknown apps" permission, let them finish seamlessly
-    if (state == AppLifecycleState.resumed && widget.store.updatePermissionNeeded && !_updateDialogOpen) {
-      _showUpdatePopup();
+    if (state == AppLifecycleState.resumed) {
+      _syncPendingWidgetWater();
+      if (widget.store.updatePermissionNeeded && !_updateDialogOpen) {
+        _showUpdatePopup();
+      }
     }
   }
 
+  Future<void> _syncPendingWidgetWater() async {
+    try {
+      const ch = MethodChannel('org.codeandchaos.stryde/device');
+      final pending = await ch.invokeMethod<int>('consumeWidgetWater') ?? 0;
+      if (pending > 0) {
+        await widget.store.adjustWater(pending);
+      }
+    } catch (_) {}
+  }
+
   Future<void> _checkLaunchAction() async {
+    await _syncPendingWidgetWater();
     final action = await widget.store.consumeLaunchAction();
     if (!mounted) return;
     if (action == 'open_eod') {
@@ -74,6 +89,12 @@ class _StrydeAppShellState extends State<StrydeAppShell> with WidgetsBindingObse
     } else if (action == 'end_day') {
       await widget.store.endDay();
       if (mounted) _go('today');
+    } else if (action == 'open_body') {
+      _go('body');
+    } else if (action == 'start_guided') {
+      widget.store.dayStarted = true;
+      widget.store.save();
+      _go('guided');
     }
   }
 
@@ -614,7 +635,7 @@ class _StrydeAppShellState extends State<StrydeAppShell> with WidgetsBindingObse
       case 'history':
         return HistoryScreen(store: s, onOpenDrawer: openDrawer);
       case 'body':
-        return BodyScreen(store: s, onOpenDrawer: openDrawer);
+        return BodyScreen(store: s, onOpenDrawer: () => _go('today'));
       case 'tools':
         return ToolsScreen(store: s, onOpenDrawer: openDrawer);
       case 'settings':
@@ -675,7 +696,16 @@ class _StrydeAppShellState extends State<StrydeAppShell> with WidgetsBindingObse
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
                           leading: Icon(it.$3, size: 20, color: StrydeColors.accent),
                           title: Text(it.$2, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500)),
-                          trailing: it.$4.isNotEmpty ? StrydeTag(it.$4) : null,
+                          trailing: it.$1 == 'body' && (s.monthlyReportReady && !s.monthlyReportSeen)
+                              ? Container(
+                                  width: 10,
+                                  height: 10,
+                                  decoration: const BoxDecoration(
+                                    color: StrydeColors.danger,
+                                    shape: BoxShape.circle,
+                                  ),
+                                )
+                              : (it.$4.isNotEmpty ? StrydeTag(it.$4) : null),
                           onTap: () {
                             if (it.$1 == 'shield') {
                               Navigator.pop(context);

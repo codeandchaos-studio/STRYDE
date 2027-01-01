@@ -78,4 +78,27 @@ void main() {
     final total = sum.fold<int>(0, (acc, m) => acc + m.count);
     expect(total, diffDaysReal('2026-12-25', '2027-03-25'));
   });
+
+  test('computes personalized ranges and morning-first guided step order', () {
+    final s = StrydeStore();
+    s.weightKg = 100;
+    s.heightCm = 175;
+    s.gender = 'Male';
+    s.dob = '1998-04-10';
+    s.goal = 'Fat Loss';
+    s.experience = 'Beginner';
+    final sum = s.computePlanSummary();
+
+    expect(sum.calLow < sum.calHigh, isTrue);
+    expect(sum.proteinMin < sum.proteinMax, isTrue);
+    expect(sum.stepsTarget, greaterThanOrEqualTo(5000));
+    expect(sum.stepsTarget, lessThanOrEqualTo(10000));
+    expect(sum.morningWaterMl, greaterThanOrEqualTo(400));
+
+    final d1 = s.buildDayPlan(1);
+    expect(d1.steps[0].kind, 'steps');
+    expect(d1.steps[1].kind, 'mwater');
+    expect(d1.steps[2].kind, 'meal');
+    expect(d1.steps[3].kind, 'ex');
+  });
 }

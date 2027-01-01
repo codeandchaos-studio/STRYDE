@@ -220,7 +220,7 @@ class TodayScreen extends StatelessWidget {
                   child: _statTile(
                     icon: Icons.local_fire_department_outlined,
                     value: '${store.totalCalories.round()}',
-                    label: 'kcal\n/ ${sum.calories}',
+                    label: 'kcal\n${sum.calLow}-${sum.calHigh}',
                     onTap: () => onNavigate('nutrition'),
                   ),
                 ),
@@ -229,7 +229,7 @@ class TodayScreen extends StatelessWidget {
                   child: _statTile(
                     icon: Icons.restaurant_menu_rounded,
                     value: '${store.totalProtein.round()}g',
-                    label: 'protein\n/ ${sum.proteinG}g',
+                    label: 'protein\n${sum.proteinMin}-${sum.proteinMax}g',
                     onTap: () => onNavigate('nutrition'),
                   ),
                 ),
@@ -246,6 +246,11 @@ class TodayScreen extends StatelessWidget {
             ),
           ),
         ),
+        const SizedBox(height: 10),
+        CascadeEntry(
+          index: 1,
+          child: _TodayQuickAddBar(store: store, waterTargetMl: sum.waterMl),
+        ),
         const SizedBox(height: 12),
         CascadeEntry(
           index: 2,
@@ -257,7 +262,7 @@ class TodayScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'DAILY MEAL GUIDE (${sum.proteinG}G PROTEIN)',
+                  'DAILY MEAL GUIDE (${sum.proteinMin}-${sum.proteinMax}G PROTEIN)',
                   style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: StrydeColors.accent, letterSpacing: 0.7),
                 ),
                 const SizedBox(height: 8),
@@ -790,11 +795,15 @@ class _NutritionScreenState extends State<NutritionScreen> {
   @override
   Widget build(BuildContext context) {
     final s = widget.store;
-    final calPct = (s.totalCalories / s.dailyCalorieTarget).clamp(0.0, 1.0);
-    final pPct = (s.totalProtein / s.dailyProteinTargetG).clamp(0.0, 1.0);
-    final cPct = (s.totalCarbs / s.dailyCarbsTargetG).clamp(0.0, 1.0);
-    final fPct = (s.totalFat / s.dailyFatTargetG).clamp(0.0, 1.0);
-    final wPct = (s.waterMl / s.dailyWaterTargetMl).clamp(0.0, 1.0);
+    final sum = s.computePlanSummary();
+    final calPct = sum.calHigh > 0 ? (s.totalCalories / sum.calHigh).clamp(0.0, 1.0) : 0.0;
+    final calZLeft = (sum.calLow / (sum.calHigh * 1.15)).clamp(0.0, 0.85);
+    final calZWidth = ((sum.calHigh - sum.calLow) / (sum.calHigh * 1.15)).clamp(0.08, 0.9);
+    final pPct = sum.proteinMax > 0 ? (s.totalProtein / sum.proteinMax).clamp(0.0, 1.0) : 0.0;
+    final pZLeft = (sum.proteinMin / (sum.proteinMax * 1.1)).clamp(0.0, 0.85);
+    final pZWidth = ((sum.proteinMax - sum.proteinMin) / (sum.proteinMax * 1.1)).clamp(0.08, 0.9);
+    final wPct = sum.waterMl > 0 ? (s.waterMl / sum.waterMl).clamp(0.0, 1.0) : 0.0;
+    final amMark = sum.waterMl > 0 ? (sum.morningWaterMl / sum.waterMl).clamp(0.1, 0.85) : 0.15;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 102),
@@ -811,7 +820,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('Nutrition & Food', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
-                    Text('Meals, macros & water', style: TextStyle(fontSize: 11.5, color: StrydeColors.lightGrey)),
+                    Text('Water gauge, macro ranges & meals', style: TextStyle(fontSize: 11.5, color: StrydeColors.lightGrey)),
                   ],
                 ),
               ],
@@ -822,37 +831,111 @@ class _NutritionScreenState extends State<NutritionScreen> {
         const SizedBox(height: 14),
         GlassSurface(
           highlighted: true,
-          padding: const EdgeInsets.all(15),
+          padding: const EdgeInsets.all(14),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('TODAY INTAKE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.7, color: StrydeColors.accent)),
-                      Text('${s.totalCalories.round()} / ${s.dailyCalorieTarget} kcal', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
-                    ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('DAILY CALORIES', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.7, color: StrydeColors.accent)),
+                        const SizedBox(height: 2),
+                        Text('${s.totalCalories.round()} kcal', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+                        Text('Range: ${sum.calLow}-${sum.calHigh} kcal', style: const TextStyle(fontSize: 10.5, color: StrydeColors.lightGrey)),
+                        const SizedBox(height: 5),
+                        _rangeBar(calPct, calZLeft, calZWidth),
+                        const SizedBox(height: 12),
+                        Text('PROTEIN (${sum.proteinMin}-${sum.proteinMax}G)', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.7, color: StrydeColors.accent)),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${s.totalProtein.round()}g  |  M ${sum.mornP}g  A ${sum.aftP}g  E ${sum.eveP}g',
+                          style: const TextStyle(fontSize: 11, color: StrydeColors.lightGrey),
+                        ),
+                        const SizedBox(height: 5),
+                        _rangeBar(pPct, pZLeft, pZWidth),
+                      ],
+                    ),
                   ),
-                  StrydeTag('${(calPct * 100).round()}%', solid: true),
+                  const SizedBox(width: 12),
+                  // Liquid Water Gauge Tank
+                  Container(
+                    width: 92,
+                    height: 124,
+                    decoration: BoxDecoration(
+                      color: const Color(0xEB0A0B0A),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0x487FFA88)),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Stack(
+                      children: [
+                        Align(
+                          alignment: Alignment.bottomCenter,
+                          child: FractionallySizedBox(
+                            widthFactor: 1,
+                            heightFactor: wPct,
+                            child: Container(
+                              decoration: const BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [Color(0x7A7FFA88), Color(0x942DAF5C)],
+                                ),
+                                border: Border(top: BorderSide(color: StrydeColors.accent, width: 2)),
+                              ),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 124 * amMark,
+                          child: Container(height: 1, color: const Color(0x73FFFFFF)),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text('WATER', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 0.6, color: StrydeColors.lightGrey)),
+                              Column(
+                                children: [
+                                  Text('${(s.waterMl / 1000).toStringAsFixed(1)}L', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: StrydeColors.white)),
+                                  Text('/ ${(sum.waterMl / 1000).toStringAsFixed(1)}L', style: const TextStyle(fontSize: 9, color: StrydeColors.lightGrey)),
+                                ],
+                              ),
+                              Text('${sum.morningWaterMl}ml AM', style: const TextStyle(fontSize: 8.5, color: StrydeColors.lightGrey)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
-              const SizedBox(height: 12),
-              _macroBar('Protein', '${s.totalProtein.round()}g / ${s.dailyProteinTargetG}g', pPct, StrydeColors.accent),
-              const SizedBox(height: 5),
-              Builder(builder: (_) {
-                final sum = s.computePlanSummary();
-                return Text(
-                  'Split: Morning ${sum.mornP}g  |  Afternoon ${sum.aftP}g  |  Evening ${sum.eveP}g',
-                  style: const TextStyle(fontSize: 10.5, color: StrydeColors.lightGrey),
-                );
-              }),
-              const SizedBox(height: 8),
-              _macroBar('Carbs', '${s.totalCarbs.round()}g / ${s.dailyCarbsTargetG}g', cPct, StrydeColors.lightGrey),
-              const SizedBox(height: 8),
-              _macroBar('Fat', '${s.totalFat.round()}g / ${s.dailyFatTargetG}g', fPct, StrydeColors.darkGrey),
+              const SizedBox(height: 11),
+              Row(
+                children: [
+                  Expanded(child: _miniMacroTile('CARBS', '${s.totalCarbs.round()}g', 'target ${sum.carbsG}g')),
+                  const SizedBox(width: 7),
+                  Expanded(child: _miniMacroTile('FAT', '${s.totalFat.round()}g', 'target ${sum.fatG}g')),
+                  const SizedBox(width: 7),
+                  Expanded(child: _miniMacroTile('STEPS', '${(s.stepsToday / 1000).toStringAsFixed(1)}k', '/ ${(sum.stepsTarget / 1000).toStringAsFixed(1)}k', accent: true)),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(child: StrydeGhostButton(label: '-250 ml', onTap: () => s.adjustWater(-250), padding: const EdgeInsets.symmetric(vertical: 9))),
+                  const SizedBox(width: 7),
+                  Expanded(child: StrydeGhostButton(label: '+250 ml', onTap: () => s.adjustWater(250), padding: const EdgeInsets.symmetric(vertical: 9))),
+                  const SizedBox(width: 7),
+                  Expanded(child: StrydeGhostButton(label: '+500 ml', active: true, onTap: () => s.adjustWater(500), padding: const EdgeInsets.symmetric(vertical: 9))),
+                ],
+              ),
             ],
           ),
         ),
@@ -1105,30 +1188,6 @@ class _NutritionScreenState extends State<NutritionScreen> {
       ],
     );
   }
-
-  Widget _macroBar(String label, String val, double ratio, Color color) {
-    return Column(
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(label, style: const TextStyle(fontSize: 11.5)),
-            Text(val, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
-          ],
-        ),
-        const SizedBox(height: 4),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: LinearProgressIndicator(
-            value: ratio,
-            minHeight: 7,
-            backgroundColor: StrydeColors.lightGrey.withValues(alpha: 0.14),
-            valueColor: AlwaysStoppedAnimation(color),
-          ),
-        ),
-      ],
-    );
-  }
 }
 
 class TodayResultScreen extends StatefulWidget {
@@ -1260,4 +1319,216 @@ class _TodayResultScreenState extends State<TodayResultScreen> {
       ),
     );
   }
+}
+
+class _TodayQuickAddBar extends StatefulWidget {
+  final StrydeStore store;
+  final int waterTargetMl;
+  const _TodayQuickAddBar({required this.store, required this.waterTargetMl});
+
+  @override
+  State<_TodayQuickAddBar> createState() => _TodayQuickAddBarState();
+}
+
+class _TodayQuickAddBarState extends State<_TodayQuickAddBar> {
+  final _calCtrl = TextEditingController();
+  final _proCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _calCtrl.dispose();
+    _proCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.store;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: _qaBox(
+                  'QUICK CALORIES',
+                  _calCtrl,
+                  'e.g. 420',
+                  () async {
+                    final v = int.tryParse(_calCtrl.text.trim()) ?? 0;
+                    if (v > 0) {
+                      await s.quickAddCalories(v);
+                      _calCtrl.clear();
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _qaBox(
+                  'QUICK PROTEIN (G)',
+                  _proCtrl,
+                  'e.g. 30',
+                  () async {
+                    final v = int.tryParse(_proCtrl.text.trim()) ?? 0;
+                    if (v > 0) {
+                      await s.quickAddProtein(v);
+                      _proCtrl.clear();
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: StrydeColors.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: StrydeColors.borderStrong),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('QUICK WATER', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: StrydeColors.accent, letterSpacing: 0.6)),
+                    Text('${s.waterMl} / ${widget.waterTargetMl} ml', style: const TextStyle(fontSize: 10.5, color: StrydeColors.lightGrey)),
+                  ],
+                ),
+                Row(
+                  children: [
+                    StrydeGhostButton(
+                      label: '+250ml',
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      onTap: () => s.adjustWater(250),
+                    ),
+                    const SizedBox(width: 6),
+                    StrydeGhostButton(
+                      label: '+500ml',
+                      active: true,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      onTap: () => s.adjustWater(500),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _qaBox(String label, TextEditingController ctrl, String hint, VoidCallback onAdd) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(9, 8, 8, 8),
+      decoration: BoxDecoration(
+        color: StrydeColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: StrydeColors.borderStrong),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: StrydeColors.lightGrey, letterSpacing: 0.5)),
+          const SizedBox(height: 5),
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 32,
+                  child: TextField(
+                    controller: ctrl,
+                    keyboardType: TextInputType.number,
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                    decoration: InputDecoration(
+                      hintText: hint,
+                      hintStyle: const TextStyle(fontSize: 11.5, color: StrydeColors.darkGrey),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
+                      filled: true,
+                      fillColor: StrydeColors.bg,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(9), borderSide: const BorderSide(color: StrydeColors.border)),
+                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(9), borderSide: const BorderSide(color: StrydeColors.border)),
+                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(9), borderSide: const BorderSide(color: StrydeColors.accent)),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 5),
+              InkWell(
+                onTap: onAdd,
+                borderRadius: BorderRadius.circular(9),
+                child: Container(
+                  width: 32,
+                  height: 32,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: StrydeColors.accent, borderRadius: BorderRadius.circular(9)),
+                  child: const Icon(Icons.add_rounded, size: 18, color: StrydeColors.accentInk),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+Widget _rangeBar(double fillFrac, double zoneLeft, double zoneWidth) {
+  return ClipRRect(
+    borderRadius: BorderRadius.circular(5),
+    child: SizedBox(
+      height: 7,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final w = constraints.maxWidth;
+          return Stack(
+            children: [
+              Container(color: const Color(0x24B3BCB5)),
+              Positioned(
+                left: w * zoneLeft,
+                width: (w * zoneWidth).clamp(6.0, w),
+                top: 0,
+                bottom: 0,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: const Color(0x337FFA88),
+                    border: Border.symmetric(vertical: BorderSide(color: StrydeColors.accent.withValues(alpha: 0.65), width: 1)),
+                  ),
+                ),
+              ),
+              FractionallySizedBox(
+                widthFactor: fillFrac,
+                child: Container(color: StrydeColors.accent),
+              ),
+            ],
+          );
+        },
+      ),
+    ),
+  );
+}
+
+Widget _miniMacroTile(String label, String val, String sub, {bool accent = false}) {
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+    decoration: BoxDecoration(
+      color: const Color(0xB80A0B0A),
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: StrydeColors.border),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: StrydeColors.lightGrey)),
+        const SizedBox(height: 2),
+        Text(val, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: accent ? StrydeColors.accent : StrydeColors.white)),
+        Text(sub, style: const TextStyle(fontSize: 9, color: StrydeColors.darkGrey)),
+      ],
+    ),
+  );
 }

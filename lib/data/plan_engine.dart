@@ -29,10 +29,18 @@ class MonthSegment {
 
 class PlanSummary {
   final int calories;
+  final int calLow;
+  final int calHigh;
+  final int bmrFloor;
   final int proteinG;
+  final int proteinMin;
+  final int proteinMax;
   final int carbsG;
   final int fatG;
   final int waterMl;
+  final int morningWaterMl;
+  final int stepsTarget;
+  final double bmi;
   final int mornP;
   final int aftP;
   final int eveP;
@@ -47,10 +55,18 @@ class PlanSummary {
 
   const PlanSummary({
     required this.calories,
+    required this.calLow,
+    required this.calHigh,
+    required this.bmrFloor,
     required this.proteinG,
+    required this.proteinMin,
+    required this.proteinMax,
     required this.carbsG,
     required this.fatG,
     required this.waterMl,
+    required this.morningWaterMl,
+    required this.stepsTarget,
+    required this.bmi,
     required this.mornP,
     required this.aftP,
     required this.eveP,
@@ -67,7 +83,7 @@ class PlanSummary {
 
 class DayStep {
   final String id;
-  final String kind; // meal | ex | cooldown | water
+  final String kind; // steps | mwater | meal | ex | cooldown | water
   final String? exId;
   final String title;
   final String detail;
@@ -75,6 +91,8 @@ class DayStep {
   final int defaultReps;
   final String unitLabel;
   final int coolMin;
+  final int targetSteps;
+  final int targetMl;
   final bool isExtra;
 
   const DayStep({
@@ -87,8 +105,53 @@ class DayStep {
     this.defaultReps = 10,
     this.unitLabel = 'Reps',
     this.coolMin = 5,
+    this.targetSteps = 0,
+    this.targetMl = 0,
     this.isExtra = false,
   });
+}
+
+(int, int) calcExercisePrescription({
+  required int baseSets,
+  required int baseReps,
+  required String unitLabel,
+  required double weightKg,
+  required double heightCm,
+  required int age,
+  required String gender,
+  required String experience,
+  required String goal,
+  required int weekNum,
+}) {
+  final w = weightKg < 30 ? 70.0 : weightKg;
+  final h = heightCm < 120 ? 170.0 : heightCm;
+  final bmi = w / ((h / 100) * (h / 100));
+  var sets = baseSets;
+  var reps = baseReps;
+
+  if (experience == 'Advanced') {
+    sets = (sets + 1).clamp(1, 5);
+  } else if (experience == 'Beginner' && bmi >= 30 && weekNum <= 2) {
+    sets = sets.clamp(1, 2);
+  }
+  if (age >= 50 && unitLabel == 'Reps') {
+    reps = (reps - 2).clamp(6, 20);
+  }
+  if (goal == 'Fat Loss' && unitLabel == 'Reps' && experience != 'Beginner') {
+    reps = (reps + 2).clamp(6, 20);
+  }
+  final wkBoost = ((weekNum - 1) ~/ 4).clamp(0, 3);
+  if (unitLabel == 'Reps') {
+    reps += wkBoost * 2;
+  } else if (unitLabel == 'Sec') {
+    reps += wkBoost * 5;
+  } else if (unitLabel == 'Min') {
+    reps += wkBoost * 2;
+  }
+  if (gender == 'Female' && unitLabel == 'Reps' && baseReps >= 10) {
+    reps = (reps + 1).clamp(6, 20);
+  }
+  return (sets, reps);
 }
 
 class DayPlan {
@@ -577,6 +640,10 @@ DayPlan buildPlannedDay({
   required String workoutSlot,
   required int weeklyDays,
   required int cooldownMin,
+  double weightKg = 74,
+  double heightCm = 175,
+  int age = 24,
+  String gender = 'Male',
   required List<ExerciseRecord> catalog,
   required List<String> extraIds,
   required ExerciseRecord? Function(String id) lookup,
@@ -705,6 +772,20 @@ DayPlan buildPlannedDay({
 
   final steps = <DayStep>[
     DayStep(
+      id: 'm_steps',
+      kind: 'steps',
+      title: 'Morning Steps & Cardio',
+      detail: 'Target ${NumberFormat('#,###').format(summary.stepsTarget)} steps in the morning for steady fat burn and stamina.',
+      targetSteps: summary.stepsTarget,
+    ),
+    DayStep(
+      id: 'm_water',
+      kind: 'mwater',
+      title: 'Morning Water (Before Food)',
+      detail: 'Drink ${summary.morningWaterMl} ml (${(summary.morningWaterMl / 1000).toStringAsFixed(2)} L) after steps and before eating anything.',
+      targetMl: summary.morningWaterMl,
+    ),
+    DayStep(
       id: 'm_morn',
       kind: 'meal',
       title: 'Morning Meal',
@@ -720,6 +801,18 @@ DayPlan buildPlannedDay({
     final bp = ex != null ? prettyLabel(ex.bodyPart) : 'Full Body';
     final eq = ex != null ? prettyLabel(ex.equipment) : 'Bodyweight';
     final met = ex != null ? ex.met.toStringAsFixed(1) : '4.0';
+    final autoRx = calcExercisePrescription(
+      baseSets: b.sets,
+      baseReps: b.reps,
+      unitLabel: b.unitLabel,
+      weightKg: weightKg,
+      heightCm: heightCm,
+      age: age,
+      gender: gender,
+      experience: experience,
+      goal: goal,
+      weekNum: weekNum,
+    );
     usedIds.add(b.id);
     steps.add(DayStep(
       id: 'ex_${i}_${b.id}',
@@ -727,8 +820,8 @@ DayPlan buildPlannedDay({
       exId: b.id,
       title: '${b.prefix}: $exName',
       detail: '$bp | $eq | $met MET',
-      defaultSets: b.sets,
-      defaultReps: b.reps,
+      defaultSets: autoRx.$1,
+      defaultReps: autoRx.$2,
       unitLabel: b.unitLabel,
       isExtra: b.isExtra,
     ));
@@ -754,8 +847,8 @@ DayPlan buildPlannedDay({
   steps.add(DayStep(
     id: 'water',
     kind: 'water',
-    title: 'Daily Hydration',
-    detail: 'Target ${(summary.waterMl / 1000).toStringAsFixed(1)}L water across the day',
+    title: 'Remaining Daily Hydration',
+    detail: 'Complete ${(summary.waterMl / 1000).toStringAsFixed(1)}L (${summary.waterMl} ml) total water across the day.',
   ));
 
   final pool = extraPoolForDay(

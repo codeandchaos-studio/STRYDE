@@ -2,6 +2,19 @@
 
 All notable releases of STRYDE are documented here in plain, clear notes.
 
+## 1.2.0 (Personalized Targets, Morning-First Flow, Body Report & Home Widget)
+
+- Personalized offline target calculator on Setup Step 4 using age, height, sex, weight, goal, level, and weekly days to calculate daily Morning Steps, Calorie Range (lower to upper limit), Protein Range (min to max), Daily Water (L and ml), and Morning Pre-Meal Water.
+- Auto-calculated, locked Sets and Reps inside every guided workout slide based on your profile and training week.
+- New mandatory morning-first guided flow order: Morning Steps first, Morning Pre-Meal Water before eating, Morning Meal, Exercises, Cool-Down dial (no free skip button inside the flow), Remaining Meals, Daily Hydration, and Feel Check-In.
+- Honest accountability reminder modal if you try to skip mandatory steps, water, meals, or exercises.
+- Quick-add shortcuts right below the 3 Home cards so you can log Calories, Protein, and Water (+250 ml / +500 ml) without opening Nutrition.
+- Rebuilt Nutrition & Food screen with a liquid Water Tank gauge, morning water marker, and range-aware Calorie and Protein bars while preserving all existing data.
+- Rebuilt Progress screen (Day, Week, Month views with your daily targets) and Body & Check-In screen (bottom nav bar hidden, goal-tailored measurements, Sunday weekly Front/Back/Side photos, and Monthly Journey Report with a sidebar dot when ready).
+- Added native Android Sunday Body Check-In reminder notifications that fire even when the app is closed.
+- Added the flagship STRYDE Daily Command 4x2 offline Android home screen widget with Day progress, Steps, Calories, Protein, Water, one-tap +250 ml water logging, and Start/Resume Day shortcut.
+- Schema-safe local storage keeps all existing logs, meals, measurements, streaks, and photos intact across updates.
+
 ## 1.1.0 (Guided Workout Flow & Smoother Experience)
 
 - New step-by-step guided workout flow: tap Start Day to move smoothly through meals, exercises, cool-downs, and water checks without returning to the list.

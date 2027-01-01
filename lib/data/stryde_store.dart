@@ -74,6 +74,7 @@ class StrydeStore extends ChangeNotifier {
   String activeWorkoutTitle = 'Cardio & Mobility Base';
   String activeExerciseId = 'push-up';
   int waterMl = 0;
+  int stepsToday = 0;
   String dailyNote = '';
   bool shieldActive = false;
   String shieldReason = 'None';
@@ -82,6 +83,9 @@ class StrydeStore extends ChangeNotifier {
   Map<String, bool> checkedSteps = {};
   Map<String, Map<String, int>> stepCounts = {};
   Map<int, List<String>> extraDayEx = {};
+  List<WeeklyCheckIn> weeklyCheckIns = [];
+  bool monthlyReportReady = false;
+  bool monthlyReportSeen = true;
   List<WorkoutSet> activeSets = [
     WorkoutSet(kind: 'S', weightKg: 40, reps: 10, rpe: '7'),
     WorkoutSet(kind: 'S', weightKg: 40, reps: 10, rpe: '7.5'),
@@ -183,6 +187,7 @@ class StrydeStore extends ChangeNotifier {
   PlanSummary computePlanSummary() {
     final w = weightKg < 30 ? 70.0 : weightKg;
     final h = heightCm < 120 ? 170.0 : heightCm;
+    final bmi = w / ((h / 100) * (h / 100));
     final a = age < 13 ? 24 : age;
     final days = weeklyWorkoutsTarget.clamp(1, 7);
     final baseStart = startDate.isNotEmpty ? startDate : currentIsoDate;
@@ -190,6 +195,7 @@ class StrydeStore extends ChangeNotifier {
     final totalDays = diffDaysReal(baseStart, endIso);
     final totalWeeks = ((totalDays - 1) ~/ 7) + 1;
 
+    // Personalized BMR (Mifflin-St Jeor using age, height, sex, weight)
     var bmr = (10 * w) + (6.25 * h) - (5 * a);
     if (gender == 'Male') {
       bmr += 5;
@@ -199,27 +205,108 @@ class StrydeStore extends ChangeNotifier {
       bmr -= 78;
     }
 
-    final mult = days <= 2
-        ? 1.32
-        : (days == 3 ? 1.42 : (days == 4 ? 1.50 : (days == 5 ? 1.58 : 1.68)));
-    double adj = 0;
-    double proPerKg = 1.5;
+    final expFactor = experience == 'Advanced' ? 0.06 : (experience == 'Intermediate' ? 0.03 : 0.0);
+    final mult = (days <= 2
+            ? 1.32
+            : (days == 3 ? 1.42 : (days == 4 ? 1.50 : (days == 5 ? 1.58 : 1.68)))) +
+        expFactor;
+    final tdee = bmr * mult;
+
+    final bmrFloor = ((((gender == 'Female' ? 1200.0 : 1400.0) > bmr * 0.96
+                    ? (gender == 'Female' ? 1200.0 : 1400.0)
+                    : bmr * 0.96)) /
+                10)
+            .round() *
+        10;
+
+    int calLow;
+    int calHigh;
     if (goal == 'Fat Loss') {
-      adj = -400;
-      proPerKg = 2.0;
+      final wtLow = ((w * 22) / 10).round() * 10;
+      final wtHigh = ((w * 24) / 10).round() * 10;
+      final tdeeLow = ((tdee - 520) / 10).round() * 10;
+      final tdeeHigh = ((tdee - 300) / 10).round() * 10;
+      calLow = ((((wtLow + tdeeLow) / 2) / 10).round() * 10).clamp(bmrFloor, 5200);
+      calHigh = ((((wtHigh + tdeeHigh) / 2) / 10).round() * 10).clamp(calLow + 150, 5400);
     } else if (goal == 'Muscle Gain') {
-      adj = 280;
-      proPerKg = 1.8;
+      calLow = ((tdee + 180) / 10).round() * 10;
+      calHigh = ((tdee + 360) / 10).round() * 10;
     } else if (goal == 'Lean Strength') {
-      adj = 100;
-      proPerKg = 1.8;
+      calLow = ((tdee + 40) / 10).round() * 10;
+      calHigh = ((tdee + 190) / 10).round() * 10;
+    } else {
+      calLow = ((tdee - 100) / 10).round() * 10;
+      calHigh = ((tdee + 100) / 10).round() * 10;
     }
 
-    final cal = ((((bmr * mult) + adj + calorieAdjust) / 10).round() * 10).clamp(1300, 5200);
-    final p = (w * proPerKg).round();
-    final f = ((cal * 0.25) / 9).round();
-    final c = ((cal - (p * 4) - (f * 9)) / 4).round().clamp(50, 800);
-    final water = (((w * 35) + (days >= 4 ? 350 : 0)) / 100).round() * 100;
+    final cal = ((((calLow + calHigh) / 2) + calorieAdjust) / 10).round() * 10;
+    final adjCal = cal.clamp(bmrFloor, 5400);
+    calLow = (calLow + calorieAdjust).clamp(bmrFloor, 5200);
+    calHigh = (calHigh + calorieAdjust).clamp(calLow + 120, 5400);
+
+    // Protein Min to Max Range (1.6 to 2.2 g/kg tailored by goal, level, sex, age)
+    var pMinF = 1.6;
+    var pMaxF = 1.9;
+    if (goal == 'Fat Loss') {
+      pMinF = 1.8;
+      pMaxF = 2.2;
+    } else if (goal == 'Muscle Gain') {
+      pMinF = 1.7;
+      pMaxF = 2.2;
+    } else if (goal == 'Lean Strength') {
+      pMinF = 1.7;
+      pMaxF = 2.1;
+    }
+    if (gender == 'Female') {
+      pMinF = (pMinF - 0.1).clamp(1.5, 2.2);
+      pMaxF = (pMaxF - 0.1).clamp(1.8, 2.2);
+    }
+    if (a >= 45) {
+      pMinF = (pMinF + 0.1).clamp(1.5, 2.0);
+      pMaxF = (pMaxF + 0.05).clamp(1.8, 2.2);
+    }
+    if (experience == 'Advanced') {
+      pMaxF = (pMaxF + 0.05).clamp(1.8, 2.2);
+    }
+    final proteinMin = (w * pMinF).round();
+    final proteinMax = (w * pMaxF).round();
+    final p = ((proteinMin + proteinMax) / 2).round();
+
+    final f = ((adjCal * 0.25) / 9).round();
+    final c = ((adjCal - (p * 4) - (f * 9)) / 4).round().clamp(50, 800);
+
+    // Water target (base weight * 40 ml adjusted for age, sex, training days)
+    final ageWaterAdj = a >= 50 ? 0.92 : (a <= 25 ? 1.03 : 1.0);
+    final sexWaterAdj = gender == 'Female' ? 0.94 : 1.0;
+    final dayWaterBonus = days >= 5 ? 250 : (days >= 4 ? 150 : 0);
+    final water = ((((w * 40 * ageWaterAdj * sexWaterAdj) + dayWaterBonus)) / 100).round() * 100;
+    final morningWaterMl = (((water * 0.15) / 50).round() * 50).clamp(400, 700);
+
+    // Daily Steps target (weight * 100 base reference, adjusted safely)
+    var stepsBase = w * 100;
+    if (goal == 'General Fitness') {
+      stepsBase *= 0.90;
+    } else if (goal == 'Lean Strength') {
+      stepsBase *= 0.85;
+    } else if (goal == 'Muscle Gain') {
+      stepsBase *= 0.78;
+    }
+    if (gender == 'Female') stepsBase *= 0.95;
+    if (a >= 50) {
+      stepsBase *= 0.82;
+    } else if (a >= 38) {
+      stepsBase *= 0.92;
+    }
+    if (bmi >= 30 && experience == 'Beginner') stepsBase *= 0.82;
+    if (experience == 'Beginner') {
+      stepsBase *= 0.88;
+    } else if (experience == 'Advanced') {
+      stepsBase *= 1.08;
+    }
+    final maxSafeSteps = experience == 'Beginner'
+        ? 10000
+        : (experience == 'Intermediate' ? 12000 : 14000);
+    final stepsTarget = ((stepsBase / 500).round() * 500).clamp(5000, maxSafeSteps);
 
     final mornP = (p * 0.25).round();
     final aftP = (p * 0.38).round();
@@ -230,11 +317,19 @@ class StrydeStore extends ChangeNotifier {
     final eveMeal = goal == 'Muscle Gain' ? 'Eggs/fish + chapati + curd' : 'Light protein + chapati + veg';
 
     return PlanSummary(
-      calories: cal,
+      calories: adjCal,
+      calLow: calLow,
+      calHigh: calHigh,
+      bmrFloor: bmrFloor,
       proteinG: p,
+      proteinMin: proteinMin,
+      proteinMax: proteinMax,
       carbsG: c,
       fatG: f,
       waterMl: water,
+      morningWaterMl: morningWaterMl,
+      stepsTarget: stepsTarget,
+      bmi: double.parse(bmi.toStringAsFixed(1)),
       mornP: mornP,
       aftP: aftP,
       eveP: eveP,
@@ -278,6 +373,10 @@ class StrydeStore extends ChangeNotifier {
       workoutSlot: workoutSlot,
       weeklyDays: weeklyWorkoutsTarget,
       cooldownMin: cooldownMin,
+      weightKg: weightKg,
+      heightCm: heightCm,
+      age: age,
+      gender: gender,
       catalog: exercises,
       extraIds: extraDayEx[dayNum] ?? const [],
       lookup: exerciseById,
@@ -590,6 +689,7 @@ class StrydeStore extends ChangeNotifier {
           'activeWorkoutTitle': activeWorkoutTitle,
           'activeExerciseId': activeExerciseId,
           'waterMl': waterMl,
+          'stepsToday': stepsToday,
           'dailyNote': dailyNote,
           'shieldActive': shieldActive,
           'shieldReason': shieldReason,
@@ -601,6 +701,9 @@ class StrydeStore extends ChangeNotifier {
         'checkedSteps': checkedSteps,
         'stepCounts': stepCounts,
         'extraDayEx': extraDayEx.map((k, v) => MapEntry(k.toString(), v)),
+        'weeklyCheckIns': weeklyCheckIns.map((w) => w.toJson()).toList(),
+        'monthlyReportReady': monthlyReportReady,
+        'monthlyReportSeen': monthlyReportSeen,
         'streakDays': streakDays,
         'lifetimeWorkouts': lifetimeWorkouts,
         'personalBests': personalBests,
@@ -610,6 +713,7 @@ class StrydeStore extends ChangeNotifier {
         'bodyMeasures': bodyMeasures,
       };
       await _dataFile!.writeAsString(jsonEncode(payload));
+      await syncWidget();
     } catch (_) {}
   }
 
@@ -660,6 +764,7 @@ class StrydeStore extends ChangeNotifier {
     activeWorkoutTitle = (t['activeWorkoutTitle'] ?? 'Cardio & Mobility Base').toString();
     activeExerciseId = (t['activeExerciseId'] ?? 'push-up').toString();
     waterMl = (t['waterMl'] as num?)?.toInt() ?? 0;
+    stepsToday = (t['stepsToday'] as num?)?.toInt() ?? 0;
     dailyNote = (t['dailyNote'] ?? '').toString();
     shieldActive = t['shieldActive'] == true;
     shieldReason = (t['shieldReason'] ?? 'None').toString();
@@ -704,6 +809,12 @@ class StrydeStore extends ChangeNotifier {
         ?.map((e) => CustomMeal.fromJson(e as Map<String, dynamic>))
         .toList();
     if (loadedMeals != null) customMeals = loadedMeals;
+    weeklyCheckIns = (m['weeklyCheckIns'] as List?)
+            ?.map((e) => WeeklyCheckIn.fromJson(e as Map<String, dynamic>))
+            .toList() ??
+        [];
+    monthlyReportReady = m['monthlyReportReady'] == true;
+    monthlyReportSeen = m['monthlyReportSeen'] != false;
     archivedDays = (m['archivedDays'] as List?)
             ?.map((e) => ArchivedDay.fromJson(e as Map<String, dynamic>))
             .toList() ??
@@ -854,6 +965,160 @@ class StrydeStore extends ChangeNotifier {
     waterMl = (waterMl + deltaMl).clamp(0, 12000);
     await save();
     notifyListeners();
+  }
+
+  Future<void> adjustSteps(int delta) async {
+    stepsToday = (stepsToday + delta).clamp(0, 100000);
+    await save();
+    notifyListeners();
+  }
+
+  Future<void> setSteps(int value) async {
+    stepsToday = value.clamp(0, 100000);
+    await save();
+    notifyListeners();
+  }
+
+  Future<void> quickAddCalories(int kcal) async {
+    if (kcal <= 0) return;
+    final now = DateTime.now();
+    final tStr = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+    foodLogs.insert(
+      0,
+      FoodLogEntry(
+        id: now.millisecondsSinceEpoch,
+        name: 'Quick Calories',
+        unit: 'entry',
+        qty: 1,
+        cal: kcal.toDouble(),
+        protein: 0,
+        carbs: 0,
+        fat: 0,
+        fiber: 0,
+        time: tStr,
+      ),
+    );
+    await save();
+    notifyListeners();
+  }
+
+  Future<void> quickAddProtein(int grams) async {
+    if (grams <= 0) return;
+    final now = DateTime.now();
+    final tStr = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+    foodLogs.insert(
+      0,
+      FoodLogEntry(
+        id: now.millisecondsSinceEpoch,
+        name: 'Quick Protein',
+        unit: 'entry',
+        qty: 1,
+        cal: (grams * 4).toDouble(),
+        protein: grams.toDouble(),
+        carbs: 0,
+        fat: 0,
+        fiber: 0,
+        time: tStr,
+      ),
+    );
+    await save();
+    notifyListeners();
+  }
+
+  Future<String> _persistCheckInPhoto(String srcPath, String slot) async {
+    if (srcPath.isEmpty) return '';
+    try {
+      final src = File(srcPath);
+      if (!src.existsSync()) return '';
+      final dir = await getApplicationDocumentsDirectory();
+      final outDir = Directory('${dir.path}/checkins');
+      if (!outDir.existsSync()) outDir.createSync(recursive: true);
+      final dest = '${outDir.path}/w${weeklyCheckIns.length + 1}_${slot}_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      await src.copy(dest);
+      return dest;
+    } catch (_) {
+      return '';
+    }
+  }
+
+  Future<bool> saveSundayCheckIn({
+    required double kg,
+    required double chest,
+    required double waist,
+    double shoulders = 0,
+    String frontSrc = '',
+    String backSrc = '',
+    String sideSrc = '',
+  }) async {
+    weightKg = kg.clamp(25, 300);
+    bodyMeasures['Chest'] = chest;
+    bodyMeasures['Waist'] = waist;
+    if (shoulders > 0) bodyMeasures['Shoulders'] = shoulders;
+
+    final fPath = await _persistCheckInPhoto(frontSrc, 'front');
+    final bPath = await _persistCheckInPhoto(backSrc, 'back');
+    final sPath = await _persistCheckInPhoto(sideSrc, 'side');
+
+    weeklyCheckIns.add(WeeklyCheckIn(
+      weekNum: weeklyCheckIns.length + 1,
+      dateIso: currentIsoDate,
+      kg: double.parse(weightKg.toStringAsFixed(1)),
+      chest: chest,
+      waist: waist,
+      shoulders: shoulders,
+      frontPhotoPath: fPath,
+      backPhotoPath: bPath,
+      sidePhotoPath: sPath,
+    ));
+    weightCheckIns.insert(0, WeightCheckIn(date: currentIsoDate, weightKg: weightKg));
+
+    final unlockedReport = weeklyCheckIns.length >= 4;
+    if (unlockedReport) {
+      monthlyReportReady = true;
+      monthlyReportSeen = false;
+    }
+    await save();
+    await scheduleSundayCheckInReminder();
+    notifyListeners();
+    return unlockedReport;
+  }
+
+  Future<void> markMonthlyReportSeen() async {
+    if (!monthlyReportSeen) {
+      monthlyReportSeen = true;
+      await save();
+      notifyListeners();
+    }
+  }
+
+  Future<void> syncWidget() async {
+    try {
+      final dp = buildCurrentDayPlan();
+      final sum = dp.summary;
+      final cs = dayProgressStats(dp);
+      await _deviceChannel.invokeMethod('updateWidget', {
+        'dayNum': dp.dayNum,
+        'done': cs.$1,
+        'total': cs.$2,
+        'dayStarted': dayStarted,
+        'steps': stepsToday,
+        'stepsTarget': sum.stepsTarget,
+        'cal': totalCalories.round(),
+        'calTarget': sum.calories,
+        'protein': totalProtein.round(),
+        'proteinTarget': sum.proteinG,
+        'waterMl': waterMl,
+        'waterTargetMl': sum.waterMl,
+      });
+    } catch (_) {}
+  }
+
+  Future<void> scheduleSundayCheckInReminder() async {
+    try {
+      await _deviceChannel.invokeMethod('scheduleSundayCheckIn', {
+        'enabled': true,
+      });
+    } catch (_) {}
   }
 
   ParseResult addFoodFromNote(String note) {
@@ -1074,6 +1339,7 @@ class StrydeStore extends ChangeNotifier {
     sessionFeel = 'Good';
     workoutsToday = 0;
     waterMl = 0;
+    stepsToday = 0;
     dailyNote = '';
     shieldActive = false;
     shieldReason = 'None';
@@ -1117,6 +1383,7 @@ class StrydeStore extends ChangeNotifier {
     dayStarted = false;
     workoutsToday = 0;
     waterMl = 0;
+    stepsToday = 0;
     dailyNote = '';
     shieldActive = false;
     shieldReason = 'None';

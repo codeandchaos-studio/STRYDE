@@ -1,5 +1,7 @@
+import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../data/plan_engine.dart';
 import '../data/stryde_store.dart';
 import '../theme/stryde_theme.dart';
@@ -160,6 +162,11 @@ class _ProgressScreenState extends State<ProgressScreen> {
     final pct = sum.totalDays > 0 ? ((doneCount / sum.totalDays) * 100).round().clamp(0, 100) : 0;
     final doneDays = s.archivedDays.map((d) => d.dayNum).toSet();
     final curWeek = ((s.currentDayIndex - 1) ~/ 7) + 1;
+    final reportDot = s.monthlyReportReady && !s.monthlyReportSeen;
+    final wtDelta = s.weeklyCheckIns.length >= 2
+        ? (s.weeklyCheckIns.last.kg - s.weeklyCheckIns.first.kg)
+        : (s.weightKg - s.startWeightKg);
+    final wtStr = '${wtDelta > 0 ? '+' : ''}${wtDelta.toStringAsFixed(1)}';
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 102),
@@ -168,24 +175,30 @@ class _ProgressScreenState extends State<ProgressScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              children: [
-                GlassIconButton(icon: Icons.menu_rounded, onTap: widget.onOpenDrawer),
-                const SizedBox(width: 10),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Progress', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w600)),
-                    Text('${s.planMonths == 12 ? '1-Year' : '${s.planMonths}-Month'} ${s.experience}', style: const TextStyle(fontSize: 11.5, color: StrydeColors.lightGrey)),
-                  ],
-                ),
-              ],
+            Expanded(
+              child: Row(
+                children: [
+                  GlassIconButton(icon: Icons.menu_rounded, onTap: widget.onOpenDrawer),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Progress', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w600)),
+                        Text('${s.planMonths == 12 ? '1-Year' : '${s.planMonths}-Month'} ${s.experience} ${s.goal}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: StrydeColors.lightGrey)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
             Row(
               children: [
-                StrydeGhostButton(label: 'Day', active: _view == 'day', onTap: () => setState(() => _view = 'day'), padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6)),
-                const SizedBox(width: 5),
-                StrydeGhostButton(label: 'Week', active: _view == 'week', onTap: () => setState(() => _view = 'week'), padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6)),
+                StrydeGhostButton(label: 'Day', active: _view == 'day', onTap: () => setState(() => _view = 'day'), padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6)),
+                const SizedBox(width: 4),
+                StrydeGhostButton(label: 'Week', active: _view == 'week', onTap: () => setState(() => _view = 'week'), padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6)),
+                const SizedBox(width: 4),
+                StrydeGhostButton(label: 'Month', active: _view == 'month', onTap: () => setState(() => _view = 'month'), padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6)),
               ],
             ),
           ],
@@ -195,9 +208,9 @@ class _ProgressScreenState extends State<ProgressScreen> {
           children: [
             Expanded(child: _kpi('${s.currentDayIndex}/${sum.totalDays}', 'day', accent: true)),
             const SizedBox(width: 8),
-            Expanded(child: _kpi('$curWeek/${sum.totalWeeks}', 'week')),
+            Expanded(child: _kpi('${s.streakDays}', 'streak')),
             const SizedBox(width: 8),
-            Expanded(child: _kpi('$pct%', 'done')),
+            Expanded(child: _kpi(wtStr, 'kg change')),
           ],
         ),
         const SizedBox(height: 10),
@@ -207,14 +220,22 @@ class _ProgressScreenState extends State<ProgressScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Text('YOUR DAILY TARGETS (${s.experience.toUpperCase()} | ${s.goal.toUpperCase()})', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: StrydeColors.accent, letterSpacing: 0.6)),
+              const SizedBox(height: 8),
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Expanded(child: Text('${fmtMonthDay(sum.startIso)} to ${fmtShortDate(sum.endIso)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
-                  StrydeTag('$doneCount done', solid: true),
+                  Expanded(child: Text('Steps: ${sum.stepsTarget}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600))),
+                  Expanded(child: Text('Water: ${(sum.waterMl / 1000).toStringAsFixed(1)}L (${sum.waterMl} ml)', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600))),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Expanded(child: Text('Calories: ${sum.calLow}-${sum.calHigh}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600))),
+                  Expanded(child: Text('Protein: ${sum.proteinMin}-${sum.proteinMax}g', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600))),
+                ],
+              ),
+              const SizedBox(height: 9),
               ClipRRect(
                 borderRadius: BorderRadius.circular(4),
                 child: LinearProgressIndicator(
@@ -226,7 +247,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                sum.months.map((m) => '${m.label} (${m.count}d)').join(' | '),
+                '${fmtMonthDay(sum.startIso)} to ${fmtShortDate(sum.endIso)} | $doneCount completed ($pct%)',
                 style: const TextStyle(fontSize: 10.5, color: StrydeColors.lightGrey),
               ),
             ],
@@ -277,7 +298,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
               ],
             ),
           )
-        else ...[
+        else if (_view == 'week') ...[
           const Text('WEEKLY ROADMAP', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: StrydeColors.lightGrey)),
           const SizedBox(height: 8),
           ...List.generate(math.min(8, sum.totalWeeks), (i) {
@@ -319,7 +340,66 @@ class _ProgressScreenState extends State<ProgressScreen> {
               ),
             );
           }),
+        ] else ...[
+          const Text('MONTHLY JOURNEY BREAKDOWN', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: StrydeColors.lightGrey)),
+          const SizedBox(height: 8),
+          ...List.generate(sum.months.length, (i) {
+            final m = sum.months[i];
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 7),
+              child: GlassSurface(
+                padding: const EdgeInsets.all(13),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(m.label, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+                        Text('${m.count} scheduled days', style: const TextStyle(fontSize: 10.5, color: StrydeColors.lightGrey)),
+                      ],
+                    ),
+                    StrydeTag('Month ${i + 1}', accented: i == 0),
+                  ],
+                ),
+              ),
+            );
+          }),
         ],
+        const SizedBox(height: 10),
+        SpringTap(
+          onTap: () => widget.onNavigate('body'),
+          child: GlassSurface(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Text('Body & Sunday Check-In', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                          if (reportDot) ...[
+                            const SizedBox(width: 7),
+                            Container(width: 9, height: 9, decoration: const BoxDecoration(color: StrydeColors.danger, shape: BoxShape.circle)),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${s.weeklyCheckIns.length} weekly check-ins logged | Front, Back & Side photos',
+                        style: const TextStyle(fontSize: 10.5, color: StrydeColors.lightGrey),
+                      ),
+                    ],
+                  ),
+                ),
+                const StrydeTag('Open', accented: true),
+              ],
+            ),
+          ),
+        ),
         const SizedBox(height: 10),
         SpringTap(
           onTap: _openMonthlySheet,
@@ -338,23 +418,6 @@ class _ProgressScreenState extends State<ProgressScreen> {
                 StrydeTag('View', accented: true),
               ],
             ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        GlassSurface(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Personal Lifts', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 4),
-              Text(
-                s.personalBests.isEmpty
-                    ? 'No lifts recorded yet. Log sets in Live Session to track real progress.'
-                    : s.personalBests.join(' | '),
-                style: const TextStyle(fontSize: 11.5, color: StrydeColors.lightGrey),
-              ),
-            ],
           ),
         ),
       ],
@@ -448,55 +511,232 @@ class BodyScreen extends StatefulWidget {
 
 class _BodyScreenState extends State<BodyScreen> {
   late final TextEditingController _ciCtrl;
+  late final TextEditingController _chestCtrl;
+  late final TextEditingController _waistCtrl;
+  late final TextEditingController _shoulderCtrl;
+  String _frontPath = '';
+  String _backPath = '';
+  String _sidePath = '';
 
   @override
   void initState() {
     super.initState();
-    _ciCtrl = TextEditingController(text: widget.store.toDisplayWeight(widget.store.weightKg).toString());
+    final s = widget.store;
+    _ciCtrl = TextEditingController(text: s.toDisplayWeight(s.weightKg).toString());
+    final ch = s.bodyMeasures['Chest'] ?? 0;
+    final wa = s.bodyMeasures['Waist'] ?? 0;
+    final sh = s.bodyMeasures['Shoulders'] ?? 0;
+    _chestCtrl = TextEditingController(text: ch > 0 ? ch.toString() : '');
+    _waistCtrl = TextEditingController(text: wa > 0 ? wa.toString() : '');
+    _shoulderCtrl = TextEditingController(text: sh > 0 ? sh.toString() : '');
   }
 
   @override
   void dispose() {
     _ciCtrl.dispose();
+    _chestCtrl.dispose();
+    _waistCtrl.dispose();
+    _shoulderCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickPhoto(String slot) async {
+    final picker = ImagePicker();
+    final f = await picker.pickImage(source: ImageSource.gallery, maxWidth: 1200, imageQuality: 85);
+    if (f == null || !mounted) return;
+    setState(() {
+      if (slot == 'front') _frontPath = f.path;
+      if (slot == 'back') _backPath = f.path;
+      if (slot == 'side') _sidePath = f.path;
+    });
+  }
+
+  void _openMonthlyReport() {
+    final s = widget.store;
+    s.markMonthlyReportSeen();
+    final list = s.weeklyCheckIns;
+    final first = list.isNotEmpty ? list.first : null;
+    final last = list.isNotEmpty ? list.last : null;
+    final wDiff = (first != null && last != null) ? (first.kg - last.kg) : 0.0;
+    final waistDiff = (first != null && last != null && first.waist > 0 && last.waist > 0) ? (first.waist - last.waist) : 0.0;
+    final chestDiff = (first != null && last != null && first.chest > 0 && last.chest > 0) ? (last.chest - first.chest) : 0.0;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF141614),
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(18, 20, 18, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('MONTHLY JOURNEY REPORT', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: StrydeColors.accent, letterSpacing: 0.7)),
+                    Text('4 Weeks Completed', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                  ],
+                ),
+                StrydeGhostButton(label: 'Close', onTap: () => Navigator.pop(ctx)),
+              ],
+            ),
+            const SizedBox(height: 14),
+            GlassSurface(
+              highlighted: true,
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  Expanded(child: _repStat('${wDiff >= 0 ? '-' : '+'}${wDiff.abs().toStringAsFixed(1)} kg', 'weight change', accent: true)),
+                  Expanded(child: _repStat('${waistDiff >= 0 ? '-' : '+'}${waistDiff.abs().toStringAsFixed(1)} cm', 'waist')),
+                  Expanded(child: _repStat('${chestDiff >= 0 ? '+' : '-'}${chestDiff.abs().toStringAsFixed(1)} cm', 'chest')),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: list.reversed.take(4).toList().reversed.map((w) {
+                final hasImg = w.frontPhotoPath.isNotEmpty && File(w.frontPhotoPath).existsSync();
+                return Expanded(
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                    padding: const EdgeInsets.all(5),
+                    decoration: BoxDecoration(
+                      color: StrydeColors.bg,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: StrydeColors.border),
+                    ),
+                    child: Column(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(7),
+                          child: AspectRatio(
+                            aspectRatio: 3 / 4,
+                            child: hasImg
+                                ? Image.file(File(w.frontPhotoPath), fit: BoxFit.cover)
+                                : Container(
+                                    color: const Color(0x14B3BCB5),
+                                    alignment: Alignment.center,
+                                    child: Text('W${w.weekNum}', style: const TextStyle(fontSize: 10, color: StrydeColors.darkGrey)),
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text('${w.kg} kg', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
+                      ],
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Strong consistency across 4 Sunday check-ins. Keep moving forward into the next month.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, color: StrydeColors.lightGrey, height: 1.4),
+            ),
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: StrydePrimaryButton(label: 'Keep Going', onTap: () => Navigator.pop(ctx)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _repStat(String val, String lbl, {bool accent = false}) {
+    return Column(
+      children: [
+        Text(val, style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: accent ? StrydeColors.accent : StrydeColors.white)),
+        const SizedBox(height: 2),
+        Text(lbl, style: const TextStyle(fontSize: 9.5, color: StrydeColors.lightGrey)),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final s = widget.store;
-    final entries = s.bodyMeasures.entries.toList();
+    final sum = s.computePlanSummary();
+    final isSunday = DateTime.now().weekday == DateTime.sunday;
+    final isBuild = s.goal == 'Muscle Gain' || s.goal == 'Lean Strength' || s.experience == 'Advanced';
+
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 102),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
       physics: const BouncingScrollPhysics(),
       children: [
         Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            GlassIconButton(icon: Icons.menu_rounded, onTap: widget.onOpenDrawer),
-            const SizedBox(width: 10),
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            Row(
               children: [
-                Text('Body & Check-In', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w600)),
-                Text('Weight & measurements', style: TextStyle(fontSize: 11.5, color: StrydeColors.lightGrey)),
+                GlassIconButton(icon: Icons.chevron_left_rounded, onTap: widget.onOpenDrawer),
+                const SizedBox(width: 10),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Body & Check-In', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+                    Text('Sunday weekly tracking (${s.goal})', style: const TextStyle(fontSize: 11, color: StrydeColors.lightGrey)),
+                  ],
+                ),
               ],
             ),
+            StrydeTag(isSunday ? 'Sunday Due' : 'Weekly: Sun', accented: !isSunday, solid: isSunday),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
+        if (s.monthlyReportReady) ...[
+          SpringTap(
+            onTap: _openMonthlyReport,
+            child: GlassSurface(
+              highlighted: true,
+              padding: const EdgeInsets.all(14),
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('MONTHLY JOURNEY REPORT READY', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: StrydeColors.accent, letterSpacing: 0.6)),
+                        SizedBox(height: 2),
+                        Text('Tap to view your 4-week transformation', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+                      ],
+                    ),
+                  ),
+                  StrydeTag('Open', solid: true),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         GlassSurface(
           highlighted: true,
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(15),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Current Weight', style: TextStyle(fontSize: 11.5, color: StrydeColors.lightGrey)),
-                  Text('${s.toDisplayWeight(s.weightKg)} ${s.unit}', style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w700)),
+                  const Text('Current Weight', style: TextStyle(fontSize: 11, color: StrydeColors.lightGrey)),
+                  Text('${s.toDisplayWeight(s.weightKg)} ${s.unit}', style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w800)),
                 ],
               ),
-              StrydeTag('Target ${s.toDisplayWeight(s.targetWeightKg)} ${s.unit}', accented: true),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  StrydeTag('Target ${s.toDisplayWeight(s.targetWeightKg)} ${s.unit}', accented: true),
+                  const SizedBox(height: 4),
+                  Text('BMI ${sum.bmi} | ${s.experience}', style: const TextStyle(fontSize: 10.5, color: StrydeColors.lightGrey)),
+                ],
+              ),
             ],
           ),
         ),
@@ -506,81 +746,156 @@ class _BodyScreenState extends State<BodyScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('WEEKLY WEIGHT CHECK-IN', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: StrydeColors.accent, letterSpacing: 0.7)),
-              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('SUNDAY CHECK-IN (${s.goal == 'Fat Loss' ? 'FAT LOSS' : 'SIZE & MEASURE'})', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: StrydeColors.accent, letterSpacing: 0.6)),
+                  StrydeTag('${s.weeklyCheckIns.length} wks'),
+                ],
+              ),
+              const SizedBox(height: 10),
               Row(
                 children: [
                   Expanded(child: InputFieldBox(label: 'Weight (${s.unit})', controller: _ciCtrl, keyboardType: const TextInputType.numberWithOptions(decimal: true))),
-                  const SizedBox(width: 10),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 16),
-                    child: StrydePrimaryButton(
-                      label: 'Save',
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                      onTap: () async {
-                        final raw = double.tryParse(_ciCtrl.text);
-                        if (raw != null && raw > 20) {
-                          await s.logWeightCheckIn(s.fromDisplayWeight(raw));
-                        }
-                      },
-                    ),
-                  ),
+                  const SizedBox(width: 7),
+                  Expanded(child: InputFieldBox(label: 'Chest (cm)', controller: _chestCtrl, keyboardType: const TextInputType.numberWithOptions(decimal: true), hint: '0')),
+                  const SizedBox(width: 7),
+                  Expanded(child: InputFieldBox(label: 'Waist (cm)', controller: _waistCtrl, keyboardType: const TextInputType.numberWithOptions(decimal: true), hint: '0')),
                 ],
               ),
+              if (isBuild) ...[
+                const SizedBox(height: 9),
+                InputFieldBox(label: 'Shoulders (cm)', controller: _shoulderCtrl, keyboardType: const TextInputType.numberWithOptions(decimal: true), hint: '0'),
+              ],
+              const SizedBox(height: 12),
+              const Text('WEEKLY PROGRESS PHOTOS', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: StrydeColors.accent, letterSpacing: 0.6)),
               const SizedBox(height: 8),
-              Text(
-                s.calorieAdjust == 0
-                    ? 'Calories on baseline schedule.'
-                    : 'Auto-adjusted: ${s.calorieAdjust > 0 ? '+' : ''}${s.calorieAdjust} kcal/day',
-                style: const TextStyle(fontSize: 11.5, color: StrydeColors.lightGrey),
+              Row(
+                children: [
+                  Expanded(child: _photoSlot('Front', _frontPath, () => _pickPhoto('front'))),
+                  const SizedBox(width: 7),
+                  Expanded(child: _photoSlot('Back', _backPath, () => _pickPhoto('back'))),
+                  const SizedBox(width: 7),
+                  Expanded(child: _photoSlot('Side', _sidePath, () => _pickPhoto('side'))),
+                ],
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: StrydePrimaryButton(
+                  label: 'Save Sunday Check-In',
+                  onTap: () async {
+                    final rawW = double.tryParse(_ciCtrl.text) ?? s.toDisplayWeight(s.weightKg);
+                    final unlocked = await s.saveSundayCheckIn(
+                      kg: s.fromDisplayWeight(rawW),
+                      chest: double.tryParse(_chestCtrl.text) ?? 0,
+                      waist: double.tryParse(_waistCtrl.text) ?? 0,
+                      shoulders: double.tryParse(_shoulderCtrl.text) ?? 0,
+                      frontSrc: _frontPath,
+                      backSrc: _backPath,
+                      sideSrc: _sidePath,
+                    );
+                    if (!mounted) return;
+                    setState(() {
+                      _frontPath = '';
+                      _backPath = '';
+                      _sidePath = '';
+                    });
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          backgroundColor: StrydeColors.surface,
+                          content: Text(
+                            unlocked
+                                ? 'Monthly Journey Report is ready! Tap the banner above to view.'
+                                : 'Sunday check-in saved (${(4 - s.weeklyCheckIns.length).clamp(0, 4)} more until Monthly Report).',
+                            style: const TextStyle(color: StrydeColors.accent),
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(height: 7),
+              const Text(
+                'Missed Sunday check-ins send a reminder alert even when the app is closed.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 10, color: StrydeColors.lightGrey),
               ),
             ],
           ),
         ),
         const SizedBox(height: 14),
-        Text('CHECK-IN LOG (${s.weightCheckIns.length})', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: StrydeColors.lightGrey)),
+        Text('WEEKLY LOG (${s.weeklyCheckIns.length})', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: StrydeColors.lightGrey)),
         const SizedBox(height: 6),
-        if (s.weightCheckIns.isEmpty)
+        if (s.weeklyCheckIns.isEmpty)
           const GlassSurface(
             padding: EdgeInsets.all(14),
-            child: Text('No check-ins logged yet.', style: TextStyle(fontSize: 12, color: StrydeColors.lightGrey)),
+            child: Text('No Sunday check-ins saved yet. Save 4 weeks to unlock your Monthly Journey Report.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: StrydeColors.lightGrey)),
           ),
-        ...s.weightCheckIns.map((c) => Padding(
-              padding: const EdgeInsets.only(bottom: 6),
+        ...s.weeklyCheckIns.reversed.map((c) => Padding(
+              padding: const EdgeInsets.only(bottom: 7),
               child: GlassSurface(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(s.formatHumanDate(c.date), style: const TextStyle(fontSize: 12.5, color: StrydeColors.lightGrey)),
-                    Text('${s.toDisplayWeight(c.weightKg)} ${s.unit}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Week ${c.weekNum} | ${s.formatHumanDate(c.dateIso)}', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: StrydeColors.accent)),
+                        Text(
+                          'Chest ${c.chest > 0 ? c.chest : '-'} cm | Waist ${c.waist > 0 ? c.waist : '-'} cm${c.shoulders > 0 ? ' | Sh ${c.shoulders}' : ''}',
+                          style: const TextStyle(fontSize: 11.5, color: StrydeColors.lightGrey),
+                        ),
+                      ],
+                    ),
+                    Text('${s.toDisplayWeight(c.kg)} ${s.unit}', style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
                   ],
                 ),
               ),
             )),
-        const SizedBox(height: 14),
-        const Text('MEASUREMENTS', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: StrydeColors.lightGrey)),
-        const SizedBox(height: 6),
-        GlassSurface(
-          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 6),
-          child: Column(
-            children: List.generate(entries.length, (i) {
-              final e = entries[i];
-              return Container(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(border: i < entries.length - 1 ? const Border(bottom: BorderSide(color: StrydeColors.border)) : null),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(e.key, style: const TextStyle(color: StrydeColors.lightGrey, fontSize: 13)),
-                    Text(e.value == 0 ? 'Not set' : '${e.value} cm', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                  ],
+      ],
+    );
+  }
+
+  Widget _photoSlot(String label, String path, VoidCallback onTap) {
+    final filled = path.isNotEmpty && File(path).existsSync();
+    return GestureDetector(
+      onTap: onTap,
+      child: AspectRatio(
+        aspectRatio: 3 / 4,
+        child: Container(
+          decoration: BoxDecoration(
+            color: StrydeColors.bg,
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(
+              color: filled ? StrydeColors.accentBorder : const Color(0x4DB3BCB5),
+              width: filled ? 1.4 : 1.2,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (filled)
+                Image.file(File(path), fit: BoxFit.cover)
+              else
+                const Center(child: Icon(Icons.add_a_photo_outlined, size: 22, color: StrydeColors.lightGrey)),
+              Positioned(
+                bottom: 5,
+                left: 5,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(color: const Color(0xB80A0B0A), borderRadius: BorderRadius.circular(6)),
+                  child: Text(label, style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: filled ? StrydeColors.accent : StrydeColors.lightGrey)),
                 ),
-              );
-            }),
+              ),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 }
