@@ -32,6 +32,11 @@ class PlanSummary {
   final int calLow;
   final int calHigh;
   final int bmrFloor;
+  final int tdee;
+  final double weeklyChangeKg;
+  final bool aggressiveTimeline;
+  final String goal;
+  final String diet;
   final int proteinG;
   final int proteinMin;
   final int proteinMax;
@@ -58,6 +63,11 @@ class PlanSummary {
     required this.calLow,
     required this.calHigh,
     required this.bmrFloor,
+    required this.tdee,
+    required this.weeklyChangeKg,
+    required this.aggressiveTimeline,
+    required this.goal,
+    required this.diet,
     required this.proteinG,
     required this.proteinMin,
     required this.proteinMax,
@@ -79,6 +89,71 @@ class PlanSummary {
     required this.totalWeeks,
     required this.months,
   });
+}
+
+String normalizeGoal(String g) {
+  switch (g) {
+    case 'Lean Strength':
+      return 'Lean Body';
+    case 'Muscle Gain':
+      return 'Body Gaining';
+    case 'General Fitness':
+      return 'General Workout';
+    default:
+      return g.isEmpty ? 'Fat Loss' : g;
+  }
+}
+
+({String morn, String aft, String eve}) buildAccurateMeals({
+  required String diet,
+  required int mornP,
+  required int aftP,
+  required int eveP,
+}) {
+  int r5(double n) => ((n / 5).round() * 5).clamp(20, 300);
+
+  if (diet == 'Vegetarian') {
+    final mPaneer = r5((mornP - 12) / 0.18).clamp(30, 180);
+    final mActual = (12 + mPaneer * 0.18).round();
+    final aSoya = r5((aftP - 14) / 0.52).clamp(20, 80);
+    final aActual = (14 + aSoya * 0.52).round();
+    final eTofu = r5((eveP - 10) / 0.12).clamp(50, 250);
+    final eActual = (10 + eTofu * 0.12).round();
+    return (
+      morn: '${mPaneer}g paneer + 50g oats + 1 bowl curd (~${mActual}g P)',
+      aft: '${aSoya}g soya chunks + 1 bowl dal + rice (~${aActual}g P)',
+      eve: '${eTofu}g tofu + 2 chapati + 1 bowl curd (~${eActual}g P)',
+    );
+  }
+  if (diet == 'Eggetarian') {
+    final mWhites = ((mornP - 29) / 3.6).round().clamp(0, 6);
+    final mActual = (29 + mWhites * 3.6).round();
+    final mStr = mWhites > 0
+        ? '2 whole eggs + $mWhites whites + oats + curd (~${mActual}g P)'
+        : '2 whole eggs + 50g oats + curd (~29g P)';
+    final aSoya = r5((aftP - 14) / 0.52).clamp(20, 85);
+    final aActual = (14 + aSoya * 0.52).round();
+    final ePaneer = r5((eveP - 18) / 0.18).clamp(25, 160);
+    final eActual = (18 + ePaneer * 0.18).round();
+    return (
+      morn: mStr,
+      aft: '${aSoya}g soya chunks + 1 bowl dal + rice (~${aActual}g P)',
+      eve: '2 eggs + ${ePaneer}g paneer + 2 chapati (~${eActual}g P)',
+    );
+  }
+  final mWhites = ((mornP - 25) / 3.6).round().clamp(0, 6);
+  final mActual = (25 + mWhites * 3.6).round();
+  final aChk = ((((aftP - 14) / 0.31) / 10).round() * 10).clamp(60, 240);
+  final aActual = (14 + aChk * 0.31).round();
+  final eFish = ((((eveP - 10) / 0.22) / 10).round() * 10).clamp(60, 220);
+  final eActual = (10 + eFish * 0.22).round();
+  return (
+    morn: mWhites > 0
+        ? '2 eggs + $mWhites whites + oats + curd (~${mActual}g P)'
+        : '2 eggs + 50g oats + curd (~25g P)',
+    aft: '${aChk}g chicken + 1 bowl dal + rice (~${aActual}g P)',
+    eve: '${eFish}g fish/chicken + 2 chapati + veg (~${eActual}g P)',
+  );
 }
 
 class DayStep {

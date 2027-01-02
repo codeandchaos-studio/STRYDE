@@ -684,24 +684,38 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     }
 
     if (_step == 2) {
-      const goals = ['Fat Loss', 'Lean Strength', 'Muscle Gain', 'General Fitness'];
-      const durations = [(1, '1 mo'), (2, '2 mo'), (3, '3 mo'), (6, '6 mo'), (12, '1 yr')];
+      const goals = ['Fat Loss', 'Lean Body', 'General Workout', 'Body Gaining'];
+      const diets = ['Vegetarian', 'Eggetarian', 'Non-Veg'];
+      const durations = [(1, '1 mo'), (3, '3 mo'), (6, '6 mo'), (9, '9 mo'), (12, '1 yr')];
       const slots = ['Flexible', 'Morning', 'Afternoon', 'Evening'];
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Goal, timeline\n& schedule', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, height: 1.15)),
-          const SizedBox(height: 14),
+          const Text('Goal, diet\n& timeline', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, height: 1.15)),
+          const SizedBox(height: 12),
           GridView.count(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             crossAxisCount: 2,
             mainAxisSpacing: 8,
             crossAxisSpacing: 8,
-            childAspectRatio: 2.8,
-            children: goals.map((g) => _selectCard(title: g, active: s.goal == g, centered: true, onTap: () => setState(() => s.goal = g))).toList(),
+            childAspectRatio: 2.9,
+            children: goals.map((g) => _selectCard(title: g, active: normalizeGoal(s.goal) == g, centered: true, onTap: () => setState(() => s.goal = g))).toList(),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
+          const Text('DIET PREFERENCE', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, letterSpacing: 0.7, color: StrydeColors.lightGrey)),
+          const SizedBox(height: 7),
+          Row(
+            children: diets.map((dt) {
+              return Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(right: dt == 'Non-Veg' ? 0 : 7),
+                  child: _selectCard(title: dt, active: s.diet == dt, centered: true, onTap: () => setState(() => s.diet = dt)),
+                ),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 14),
           const Text('LEVEL', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, letterSpacing: 0.7, color: StrydeColors.lightGrey)),
           const SizedBox(height: 7),
           Row(
@@ -838,10 +852,26 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
         ),
         const SizedBox(height: 6),
         Text(
-          'Personalized for ${s.age}y ${s.gender}, ${s.heightCm.round()} cm, ${s.toDisplayWeight(s.weightKg)} ${s.unit} | ${s.experience} ${s.goal}.',
-          style: const TextStyle(fontSize: 12.5, color: StrydeColors.lightGrey),
+          '${s.age}y ${s.gender} | ${s.heightCm.round()} cm | ${s.toDisplayWeight(s.weightKg)} -> ${s.toDisplayWeight(s.targetWeightKg)} ${s.unit} | ${sum.goal} | ${sum.diet}.',
+          style: const TextStyle(fontSize: 12, color: StrydeColors.lightGrey),
         ),
-        const SizedBox(height: 16),
+        if (sum.aggressiveTimeline) ...[
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+            decoration: BoxDecoration(
+              color: const Color(0x24E0B965),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0x73E0B965)),
+            ),
+            child: const Text(
+              'Aggressive Timeline: Nutrition capped safely; rely on daily step targets to close the gap.',
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: StrydeColors.warn, height: 1.35),
+            ),
+          ),
+        ],
+        const SizedBox(height: 14),
         Row(
           children: [
             Expanded(child: _sumTile('Morning Steps', '${sum.stepsTarget}', 'daily goal (before food)', highlight: true)),
@@ -852,7 +882,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
         const SizedBox(height: 9),
         Row(
           children: [
-            Expanded(child: _sumTile('Protein Range', '${sum.proteinMin}-${sum.proteinMax}g', 'M ${sum.mornP} | A ${sum.aftP} | E ${sum.eveP}g')),
+            Expanded(child: _sumTile('Protein Range', '${sum.proteinMin}-${sum.proteinMax}g', '30/40/30: ${sum.mornP}/${sum.aftP}/${sum.eveP}g')),
             const SizedBox(width: 9),
             Expanded(child: _sumTile('Water / Day', '${(sum.waterMl / 1000).toStringAsFixed(1)}L', '${sum.waterMl} ml (${sum.morningWaterMl} ml AM)')),
           ],
@@ -864,12 +894,11 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('DAILY MORNING ORDER', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: StrydeColors.accent, letterSpacing: 0.7)),
-              const SizedBox(height: 5),
-              Text(
-                '1. Morning Steps (${sum.stepsTarget}) -> 2. Pre-Meal Water (${sum.morningWaterMl} ml) -> 3. Morning Meal (${sum.mornP}g P) -> 4. Auto-Set Workout',
-                style: const TextStyle(fontSize: 11.5, color: StrydeColors.lightGrey, height: 1.4),
-              ),
+              Text('${sum.diet.toUpperCase()} MEAL GUIDE (30% / 40% / 30%)', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: StrydeColors.accent, letterSpacing: 0.7)),
+              const SizedBox(height: 6),
+              Text('M (${sum.mornP}g): ${sum.mornMeal}', style: const TextStyle(fontSize: 11, color: StrydeColors.lightGrey, height: 1.4)),
+              Text('A (${sum.aftP}g): ${sum.aftMeal}', style: const TextStyle(fontSize: 11, color: StrydeColors.lightGrey, height: 1.4)),
+              Text('E (${sum.eveP}g): ${sum.eveMeal}', style: const TextStyle(fontSize: 11, color: StrydeColors.lightGrey, height: 1.4)),
             ],
           ),
         ),

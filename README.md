@@ -67,13 +67,13 @@ Most workout trackers lock basic training logs behind monthly subscriptions, for
 
 | Platform | Status | File |
 |---|---|---|
-| Android 7.0+ (most phones) | Available | `STRYDE-arm64-v8a-1.2.0.apk` |
-| Android 7.0+ (universal) | Available | `STRYDE-1.2.0.apk` |
+| Android 7.0+ (most phones) | Available | `STRYDE-arm64-v8a-1.3.0.apk` |
+| Android 7.0+ (universal) | Available | `STRYDE-1.3.0.apk` |
 | Checksums | Available | `SHA256SUMS.txt` |
 | macOS | In Progress | Coming in a future release |
 
 > [!TIP]
-> On most modern Android phones, pick `STRYDE-arm64-v8a-1.2.0.apk` for the smallest download size.
+> On most modern Android phones, pick `STRYDE-arm64-v8a-1.3.0.apk` for the smallest download size.
 
 ---
 

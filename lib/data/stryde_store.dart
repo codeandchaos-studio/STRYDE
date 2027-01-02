@@ -41,8 +41,9 @@ class StrydeStore extends ChangeNotifier {
   double targetWeightKg = 70;
   String experience = 'Beginner';
   String goal = 'Fat Loss';
+  String diet = 'Non-Veg';
   int weeklyWorkoutsTarget = 5;
-  int planMonths = 3;
+  int planMonths = 6;
   String workoutSlot = 'Flexible';
   String startDate = '';
   String? customHeroPath;
@@ -186,16 +187,19 @@ class StrydeStore extends ChangeNotifier {
 
   PlanSummary computePlanSummary() {
     final w = weightKg < 30 ? 70.0 : weightKg;
+    final gwRaw = targetWeightKg < 30 ? w : targetWeightKg;
     final h = heightCm < 120 ? 170.0 : heightCm;
     final bmi = w / ((h / 100) * (h / 100));
     final a = age < 13 ? 24 : age;
-    final days = weeklyWorkoutsTarget.clamp(1, 7);
+    final months = planMonths < 1 ? 6 : planMonths;
+    final normGoal = normalizeGoal(goal);
+    final activeDiet = diet.isEmpty ? 'Non-Veg' : diet;
     final baseStart = startDate.isNotEmpty ? startDate : currentIsoDate;
-    final endIso = addMonthsRealIso(baseStart, planMonths);
+    final endIso = addMonthsRealIso(baseStart, months);
     final totalDays = diffDaysReal(baseStart, endIso);
     final totalWeeks = ((totalDays - 1) ~/ 7) + 1;
 
-    // Personalized BMR (Mifflin-St Jeor using age, height, sex, weight)
+    // 1. Base TDEE (Mifflin-St Jeor BMR x Experience Multiplier)
     var bmr = (10 * w) + (6.25 * h) - (5 * a);
     if (gender == 'Male') {
       bmr += 5;
@@ -204,92 +208,83 @@ class StrydeStore extends ChangeNotifier {
     } else {
       bmr -= 78;
     }
-
-    final expFactor = experience == 'Advanced' ? 0.06 : (experience == 'Intermediate' ? 0.03 : 0.0);
-    final mult = (days <= 2
-            ? 1.32
-            : (days == 3 ? 1.42 : (days == 4 ? 1.50 : (days == 5 ? 1.58 : 1.68)))) +
-        expFactor;
+    final mult = experience == 'Advanced' ? 1.6 : (experience == 'Intermediate' ? 1.45 : 1.3);
     final tdee = bmr * mult;
 
-    final bmrFloor = ((((gender == 'Female' ? 1200.0 : 1400.0) > bmr * 0.96
-                    ? (gender == 'Female' ? 1200.0 : 1400.0)
-                    : bmr * 0.96)) /
-                10)
-            .round() *
-        10;
+    // 2. Timeline-Aware Calorie Deficit / Surplus Engine + Safety Caps
+    final weeklyChangeKg = (w - gwRaw).abs() / (months * 4.33);
+    final dailyOffset = (weeklyChangeKg * 7700) / 7;
+    final calFloor = gender == 'Female' ? 1200 : 1500;
+    var cal = (tdee / 10).round() * 10;
+    var calLow = cal;
+    var calHigh = cal;
+    var aggressiveTimeline = false;
 
-    int calLow;
-    int calHigh;
-    if (goal == 'Fat Loss') {
-      final wtLow = ((w * 22) / 10).round() * 10;
-      final wtHigh = ((w * 24) / 10).round() * 10;
-      final tdeeLow = ((tdee - 520) / 10).round() * 10;
-      final tdeeHigh = ((tdee - 300) / 10).round() * 10;
-      calLow = ((((wtLow + tdeeLow) / 2) / 10).round() * 10).clamp(bmrFloor, 5200);
-      calHigh = ((((wtHigh + tdeeHigh) / 2) / 10).round() * 10).clamp(calLow + 150, 5400);
-    } else if (goal == 'Muscle Gain') {
-      calLow = ((tdee + 180) / 10).round() * 10;
-      calHigh = ((tdee + 360) / 10).round() * 10;
-    } else if (goal == 'Lean Strength') {
-      calLow = ((tdee + 40) / 10).round() * 10;
-      calHigh = ((tdee + 190) / 10).round() * 10;
+    if (normGoal == 'Fat Loss') {
+      final cap = experience == 'Advanced' ? 1000.0 : (experience == 'Intermediate' ? 950.0 : 900.0);
+      if (dailyOffset > cap) aggressiveTimeline = true;
+      final used = dailyOffset > cap ? cap : dailyOffset;
+      cal = (((tdee - used) / 10).round() * 10).clamp(calFloor, 5400);
+      calLow = cal;
+      calHigh = ((((cal + 150) / 10).round() * 10)).clamp(calLow + 100, 5600);
+    } else if (normGoal == 'Lean Body') {
+      final used = (dailyOffset * 0.5).clamp(250.0, 400.0);
+      cal = (((tdee - used) / 10).round() * 10).clamp(calFloor, 5400);
+      calLow = (cal - 75).clamp(calFloor, 5400);
+      calHigh = cal + 75;
+    } else if (normGoal == 'Body Gaining') {
+      final cap = experience == 'Advanced' ? 500.0 : (experience == 'Intermediate' ? 400.0 : 300.0);
+      if (dailyOffset > cap) aggressiveTimeline = true;
+      final used = dailyOffset > cap ? cap : dailyOffset;
+      cal = ((tdee + used) / 10).round() * 10;
+      calLow = (cal - 75).clamp(calFloor, 5400);
+      calHigh = cal + 75;
     } else {
-      calLow = ((tdee - 100) / 10).round() * 10;
-      calHigh = ((tdee + 100) / 10).round() * 10;
+      cal = ((tdee / 10).round() * 10).clamp(calFloor, 5400);
+      calLow = (cal - 50).clamp(calFloor, 5400);
+      calHigh = cal + 50;
     }
 
-    final cal = ((((calLow + calHigh) / 2) + calorieAdjust) / 10).round() * 10;
-    final adjCal = cal.clamp(bmrFloor, 5400);
-    calLow = (calLow + calorieAdjust).clamp(bmrFloor, 5200);
-    calHigh = (calHigh + calorieAdjust).clamp(calLow + 120, 5400);
+    cal = (cal + calorieAdjust).clamp(calFloor, 5400);
+    calLow = (calLow + calorieAdjust).clamp(calFloor, 5400);
+    calHigh = (calHigh + calorieAdjust).clamp(calLow + 60, 5600);
 
-    // Protein Min to Max Range (1.6 to 2.2 g/kg tailored by goal, level, sex, age)
-    var pMinF = 1.6;
-    var pMaxF = 1.9;
-    if (goal == 'Fat Loss') {
+    // 3. Smart Protein Formula (Anchored to Goal Weight with BMI 18.5 Guard)
+    final healthyMinKg = 18.5 * (h / 100) * (h / 100);
+    var anchorKg = gwRaw < healthyMinKg ? healthyMinKg : gwRaw;
+    double pMinF;
+    double pMaxF;
+    if (normGoal == 'Fat Loss' || normGoal == 'Lean Body') {
+      pMinF = 1.6;
+      pMaxF = 1.8;
+    } else if (normGoal == 'General Workout') {
+      pMinF = 1.2;
+      pMaxF = 1.5;
+    } else {
+      anchorKg = bmi < 25 ? (w < healthyMinKg ? healthyMinKg : w) : (gwRaw < healthyMinKg ? healthyMinKg : gwRaw);
       pMinF = 1.8;
-      pMaxF = 2.2;
-    } else if (goal == 'Muscle Gain') {
-      pMinF = 1.7;
-      pMaxF = 2.2;
-    } else if (goal == 'Lean Strength') {
-      pMinF = 1.7;
-      pMaxF = 2.1;
+      pMaxF = 2.0;
     }
-    if (gender == 'Female') {
-      pMinF = (pMinF - 0.1).clamp(1.5, 2.2);
-      pMaxF = (pMaxF - 0.1).clamp(1.8, 2.2);
-    }
-    if (a >= 45) {
-      pMinF = (pMinF + 0.1).clamp(1.5, 2.0);
-      pMaxF = (pMaxF + 0.05).clamp(1.8, 2.2);
-    }
-    if (experience == 'Advanced') {
-      pMaxF = (pMaxF + 0.05).clamp(1.8, 2.2);
-    }
-    final proteinMin = (w * pMinF).round();
-    final proteinMax = (w * pMaxF).round();
+    final proteinMin = (anchorKg * pMinF).round();
+    final proteinMax = (anchorKg * pMaxF).round();
     final p = ((proteinMin + proteinMax) / 2).round();
 
-    final f = ((adjCal * 0.25) / 9).round();
-    final c = ((adjCal - (p * 4) - (f * 9)) / 4).round().clamp(50, 800);
+    final f = ((cal * 0.25) / 9).round();
+    final c = ((cal - (p * 4) - (f * 9)) / 4).round().clamp(50, 800);
 
-    // Water target (base weight * 40 ml adjusted for age, sex, training days)
-    final ageWaterAdj = a >= 50 ? 0.92 : (a <= 25 ? 1.03 : 1.0);
-    final sexWaterAdj = gender == 'Female' ? 0.94 : 1.0;
-    final dayWaterBonus = days >= 5 ? 250 : (days >= 4 ? 150 : 0);
-    final water = ((((w * 40 * ageWaterAdj * sexWaterAdj) + dayWaterBonus)) / 100).round() * 100;
-    final morningWaterMl = (((water * 0.15) / 50).round() * 50).clamp(400, 700);
+    // 4. Safe Water Formula (30 ml x weightKg, 2.0L min, 4.0L max / 4.5L Advanced)
+    final wMax = experience == 'Advanced' ? 4500 : 4000;
+    final water = (((w * 30) / 100).round() * 100).clamp(2000, wMax);
+    final morningWaterMl = (((water * 0.15) / 50).round() * 50).clamp(400, 600);
 
-    // Daily Steps target (weight * 100 base reference, adjusted safely)
+    // Personalized daily Steps target
     var stepsBase = w * 100;
-    if (goal == 'General Fitness') {
-      stepsBase *= 0.90;
-    } else if (goal == 'Lean Strength') {
+    if (normGoal == 'General Workout') {
+      stepsBase *= 0.88;
+    } else if (normGoal == 'Lean Body') {
       stepsBase *= 0.85;
-    } else if (goal == 'Muscle Gain') {
-      stepsBase *= 0.78;
+    } else if (normGoal == 'Body Gaining') {
+      stepsBase *= 0.72;
     }
     if (gender == 'Female') stepsBase *= 0.95;
     if (a >= 50) {
@@ -297,30 +292,39 @@ class StrydeStore extends ChangeNotifier {
     } else if (a >= 38) {
       stepsBase *= 0.92;
     }
-    if (bmi >= 30 && experience == 'Beginner') stepsBase *= 0.82;
+    if (bmi >= 30 && experience == 'Beginner') stepsBase *= 0.84;
     if (experience == 'Beginner') {
-      stepsBase *= 0.88;
+      stepsBase *= 0.90;
     } else if (experience == 'Advanced') {
       stepsBase *= 1.08;
     }
+    if (aggressiveTimeline && normGoal == 'Fat Loss') stepsBase += 1000;
     final maxSafeSteps = experience == 'Beginner'
         ? 10000
         : (experience == 'Intermediate' ? 12000 : 14000);
     final stepsTarget = ((stepsBase / 500).round() * 500).clamp(5000, maxSafeSteps);
 
-    final mornP = (p * 0.25).round();
-    final aftP = (p * 0.38).round();
+    // 5. Realistic 30% / 40% / 30% Protein Split + Diet-Matched Meal Math
+    final mornP = (p * 0.30).round();
+    final aftP = (p * 0.40).round();
     final eveP = (p - mornP - aftP).clamp(10, p);
-
-    final mornMeal = goal == 'Fat Loss' ? '2 eggs / curd + oats' : 'Eggs or whey + oats/idli';
-    final aftMeal = goal == 'Fat Loss' ? 'Chicken/paneer + dal + veg' : 'Chicken/paneer + rice + dal';
-    final eveMeal = goal == 'Muscle Gain' ? 'Eggs/fish + chapati + curd' : 'Light protein + chapati + veg';
+    final meals = buildAccurateMeals(
+      diet: activeDiet,
+      mornP: mornP,
+      aftP: aftP,
+      eveP: eveP,
+    );
 
     return PlanSummary(
-      calories: adjCal,
+      calories: cal,
       calLow: calLow,
       calHigh: calHigh,
-      bmrFloor: bmrFloor,
+      bmrFloor: calFloor,
+      tdee: tdee.round(),
+      weeklyChangeKg: double.parse(weeklyChangeKg.toStringAsFixed(2)),
+      aggressiveTimeline: aggressiveTimeline,
+      goal: normGoal,
+      diet: activeDiet,
       proteinG: p,
       proteinMin: proteinMin,
       proteinMax: proteinMax,
@@ -333,9 +337,9 @@ class StrydeStore extends ChangeNotifier {
       mornP: mornP,
       aftP: aftP,
       eveP: eveP,
-      mornMeal: mornMeal,
-      aftMeal: aftMeal,
-      eveMeal: eveMeal,
+      mornMeal: meals.morn,
+      aftMeal: meals.aft,
+      eveMeal: meals.eve,
       startIso: baseStart,
       endIso: endIso,
       totalDays: totalDays,
@@ -656,6 +660,7 @@ class StrydeStore extends ChangeNotifier {
           'targetWeightKg': targetWeightKg,
           'experience': experience,
           'goal': goal,
+          'diet': diet,
           'weeklyWorkoutsTarget': weeklyWorkoutsTarget,
           'planMonths': planMonths,
           'workoutSlot': workoutSlot,
@@ -730,7 +735,8 @@ class StrydeStore extends ChangeNotifier {
     startWeightKg = (p['startWeightKg'] as num?)?.toDouble() ?? weightKg;
     targetWeightKg = (p['targetWeightKg'] as num?)?.toDouble() ?? 70;
     experience = (p['experience'] ?? 'Beginner').toString();
-    goal = (p['goal'] ?? 'Fat Loss').toString();
+    goal = normalizeGoal((p['goal'] ?? 'Fat Loss').toString());
+    diet = (p['diet'] ?? 'Non-Veg').toString();
     weeklyWorkoutsTarget = (p['weeklyWorkoutsTarget'] as num?)?.toInt() ?? 5;
     planMonths = (p['planMonths'] as num?)?.toInt() ?? 3;
     workoutSlot = (p['workoutSlot'] ?? 'Flexible').toString();
@@ -1041,6 +1047,18 @@ class StrydeStore extends ChangeNotifier {
     }
   }
 
+  Future<void> setDiet(String value) async {
+    diet = value;
+    final t = computeTargets();
+    dailyCalorieTarget = t.calories;
+    dailyProteinTargetG = t.proteinG;
+    dailyCarbsTargetG = t.carbsG;
+    dailyFatTargetG = t.fatG;
+    dailyWaterTargetMl = t.waterMl;
+    await save();
+    notifyListeners();
+  }
+
   Future<bool> saveSundayCheckIn({
     required double kg,
     required double chest,
@@ -1077,6 +1095,12 @@ class StrydeStore extends ChangeNotifier {
       monthlyReportReady = true;
       monthlyReportSeen = false;
     }
+    final t = computeTargets();
+    dailyCalorieTarget = t.calories;
+    dailyProteinTargetG = t.proteinG;
+    dailyCarbsTargetG = t.carbsG;
+    dailyFatTargetG = t.fatG;
+    dailyWaterTargetMl = t.waterMl;
     await save();
     await scheduleSundayCheckInReminder();
     notifyListeners();

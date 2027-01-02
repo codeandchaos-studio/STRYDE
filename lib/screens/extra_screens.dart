@@ -250,6 +250,22 @@ class _ProgressScreenState extends State<ProgressScreen> {
                 '${fmtMonthDay(sum.startIso)} to ${fmtShortDate(sum.endIso)} | $doneCount completed ($pct%)',
                 style: const TextStyle(fontSize: 10.5, color: StrydeColors.lightGrey),
               ),
+              if (sum.aggressiveTimeline) ...[
+                const SizedBox(height: 8),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: const Color(0x24E0B965),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0x73E0B965)),
+                  ),
+                  child: const Text(
+                    'Aggressive Timeline: Nutrition capped safely; rely on daily step targets to close the gap.',
+                    style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: StrydeColors.warn),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -1167,6 +1183,22 @@ class SettingsScreen extends StatelessWidget {
                     style: const TextStyle(fontSize: 12, color: StrydeColors.white),
                     items: slots.map((sl) => DropdownMenuItem(value: sl, child: Text(sl))).toList(),
                     onChanged: (v) { if (v != null) s.setWorkoutSlot(v); },
+                  ),
+                ),
+              )),
+              _row('Diet Preference', Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                decoration: BoxDecoration(color: StrydeColors.bg, borderRadius: BorderRadius.circular(8), border: Border.all(color: StrydeColors.borderStrong)),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    value: const ['Vegetarian', 'Eggetarian', 'Non-Veg'].contains(s.diet) ? s.diet : 'Non-Veg',
+                    isDense: true,
+                    dropdownColor: StrydeColors.surface,
+                    style: const TextStyle(fontSize: 12, color: StrydeColors.white),
+                    items: const ['Vegetarian', 'Eggetarian', 'Non-Veg']
+                        .map((dt) => DropdownMenuItem(value: dt, child: Text(dt)))
+                        .toList(),
+                    onChanged: (v) { if (v != null) s.setDiet(v); },
                   ),
                 ),
               )),

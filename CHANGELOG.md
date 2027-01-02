@@ -2,6 +2,18 @@
 
 All notable releases of STRYDE are documented here in plain, clear notes.
 
+## 1.3.0 (Accurate Nutrition Math, Diet Filter & Timeline Safety Caps)
+
+- Fixed high-weight calorie bug using Mifflin-St Jeor BMR with clean experience multipliers (Beginner 1.3, Intermediate 1.45, Advanced 1.6) and timeline-aware deficits across 1, 3, 6, 9, and 12 months.
+- Added safe calorie caps and floors (Fat Loss max deficit -900/-950/-1,000 kcal, floor 1,500 kcal Male / 1,200 kcal Female; Body Gaining max surplus +300/+400/+500 kcal).
+- Added the Aggressive Timeline warning badge on Setup, Today, and Progress whenever a timeline hits the safe cap.
+- Fixed protein math to anchor to goal weight (with a healthy BMI 18.5 guard) instead of raw excess body weight (e.g., 130 kg to 90 kg now recommends 144 to 162g protein instead of 286g).
+- Fixed water math to 30 ml per kg with safe bounds (2.0 L minimum, 4.0 L max, 4.5 L for Advanced).
+- Added Vegetarian, Eggetarian, and Non-Veg diet preference across Setup and Settings so Chicken and fish are hidden for Vegetarian and Eggetarian users.
+- Updated daily meal guides to a realistic 30% Morning / 40% Afternoon / 30% Evening split with food portions matching actual protein grams.
+- Updated goal mode labels to Fat Loss, Lean Body, General Workout, and Body Gaining while preserving all existing saved user profiles.
+- Auto-recalculates calories, protein, water, and steps after every weight check-in.
+
 ## 1.2.0 (Personalized Targets, Morning-First Flow, Body Report & Home Widget)
 
 - Personalized offline target calculator on Setup Step 4 using age, height, sex, weight, goal, level, and weekly days to calculate daily Morning Steps, Calorie Range (lower to upper limit), Protein Range (min to max), Daily Water (L and ml), and Morning Pre-Meal Water.

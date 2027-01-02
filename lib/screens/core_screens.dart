@@ -205,6 +205,22 @@ class TodayScreen extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (sum.aggressiveTimeline) ...[
+                  const SizedBox(height: 9),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: const Color(0x24E0B965),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0x73E0B965)),
+                    ),
+                    child: const Text(
+                      'Aggressive Timeline: Nutrition capped safely; rely on daily step targets to close the gap.',
+                      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: StrydeColors.warn, height: 1.3),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -262,17 +278,17 @@ class TodayScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'DAILY MEAL GUIDE (${sum.proteinMin}-${sum.proteinMax}G PROTEIN)',
+                  'DAILY MEAL GUIDE (${sum.diet.toUpperCase()} | ${sum.proteinMin}-${sum.proteinMax}G)',
                   style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: StrydeColors.accent, letterSpacing: 0.7),
                 ),
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    Expanded(child: _todayMealSlot('Morning', '${sum.mornP}g', sum.mornMeal)),
+                    Expanded(child: _todayMealSlot('Morning (30%)', '${sum.mornP}g', sum.mornMeal)),
                     const SizedBox(width: 6),
-                    Expanded(child: _todayMealSlot('Afternoon', '${sum.aftP}g', sum.aftMeal)),
+                    Expanded(child: _todayMealSlot('Afternoon (40%)', '${sum.aftP}g', sum.aftMeal)),
                     const SizedBox(width: 6),
-                    Expanded(child: _todayMealSlot('Evening', '${sum.eveP}g', sum.eveMeal)),
+                    Expanded(child: _todayMealSlot('Evening (30%)', '${sum.eveP}g', sum.eveMeal)),
                   ],
                 ),
               ],

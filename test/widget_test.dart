@@ -82,14 +82,16 @@ void main() {
   test('computes personalized ranges and morning-first guided step order', () {
     final s = StrydeStore();
     s.weightKg = 100;
+    s.targetWeightKg = 85;
     s.heightCm = 175;
     s.gender = 'Male';
     s.dob = '1998-04-10';
     s.goal = 'Fat Loss';
     s.experience = 'Beginner';
+    s.planMonths = 6;
     final sum = s.computePlanSummary();
 
-    expect(sum.calLow < sum.calHigh, isTrue);
+    expect(sum.calLow <= sum.calHigh, isTrue);
     expect(sum.proteinMin < sum.proteinMax, isTrue);
     expect(sum.stepsTarget, greaterThanOrEqualTo(5000));
     expect(sum.stepsTarget, lessThanOrEqualTo(10000));
@@ -100,5 +102,85 @@ void main() {
     expect(d1.steps[1].kind, 'mwater');
     expect(d1.steps[2].kind, 'meal');
     expect(d1.steps[3].kind, 'ex');
+  });
+
+  test('trainer 130kg to 90kg Eggetarian case and diet isolation', () {
+    final s = StrydeStore();
+    s.heightCm = 180;
+    s.weightKg = 130;
+    s.targetWeightKg = 90;
+    s.gender = 'Male';
+    s.dob = '2000-01-01';
+    s.goal = 'Fat Loss';
+    s.experience = 'Beginner';
+    s.planMonths = 6;
+    s.diet = 'Eggetarian';
+
+    final sum = s.computePlanSummary();
+    expect(sum.calories, inInclusiveRange(2000, 2300));
+    expect(sum.proteinMin, inInclusiveRange(140, 165));
+    expect(sum.proteinMax, inInclusiveRange(140, 165));
+    expect(sum.waterMl, inInclusiveRange(3500, 4000));
+    expect(sum.aggressiveTimeline, isTrue);
+    final eggMeals = '${sum.mornMeal} ${sum.aftMeal} ${sum.eveMeal}'.toLowerCase();
+    expect(eggMeals.contains('chicken'), isFalse);
+    expect(eggMeals.contains('fish'), isFalse);
+
+    s.diet = 'Vegetarian';
+    final vegSum = s.computePlanSummary();
+    final vegMeals = '${vegSum.mornMeal} ${vegSum.aftMeal} ${vegSum.eveMeal}'.toLowerCase();
+    expect(vegMeals.contains('egg'), isFalse);
+    expect(vegMeals.contains('chicken'), isFalse);
+    expect(vegMeals.contains('fish'), isFalse);
+  });
+
+  test('60-case matrix across all 4 modes, 3 levels, and 5 timelines', () {
+    final goals = ['Fat Loss', 'Lean Body', 'General Workout', 'Body Gaining'];
+    final levels = ['Beginner', 'Intermediate', 'Advanced'];
+    final months = [1, 3, 6, 9, 12];
+    var checked = 0;
+
+    for (final g in goals) {
+      for (final lv in levels) {
+        for (final mo in months) {
+          final s = StrydeStore();
+          s.goal = g;
+          s.experience = lv;
+          s.planMonths = mo;
+          s.gender = 'Male';
+          s.dob = '1999-06-01';
+          s.heightCm = 180;
+          s.weightKg = g == 'Body Gaining' ? 55 : 130;
+          s.targetWeightKg = g == 'Body Gaining' ? 68 : 90;
+
+          final r = s.computePlanSummary();
+          final maxWater = lv == 'Advanced' ? 4500 : 4000;
+          expect(r.calories, greaterThanOrEqualTo(1500));
+          expect(r.waterMl, inInclusiveRange(2000, maxWater));
+          expect(r.mornP + r.aftP + r.eveP, r.proteinG);
+          checked++;
+        }
+      }
+    }
+    expect(checked, 60);
+
+    // Female floor & BMI 18.5 protein guard
+    final f = StrydeStore();
+    f.gender = 'Female';
+    f.heightCm = 160;
+    f.weightKg = 52;
+    f.targetWeightKg = 35;
+    f.goal = 'Fat Loss';
+    f.experience = 'Beginner';
+    f.planMonths = 1;
+    final fr = f.computePlanSummary();
+    expect(fr.calories, greaterThanOrEqualTo(1200));
+    expect(fr.waterMl, greaterThanOrEqualTo(2000));
+    expect(fr.proteinMin, greaterThanOrEqualTo(75));
+
+    // Legacy goal string backward compatibility
+    expect(normalizeGoal('Lean Strength'), 'Lean Body');
+    expect(normalizeGoal('Muscle Gain'), 'Body Gaining');
+    expect(normalizeGoal('General Fitness'), 'General Workout');
   });
 }
