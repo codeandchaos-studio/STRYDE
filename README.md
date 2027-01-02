@@ -1,103 +1,163 @@
 <p align="center">
-  <img src="docs/assets/stryde-readme-banner-dark.png" alt="STRYDE" width="880" />
+  <img src="./docs/media/repo-banner.svg" alt="STRYDE: Your Strength, Your Story." width="720" />
 </p>
 
-# CODE & CHAOS | STRYDE
+<h1 align="center">STRYDE</h1>
 
-`we build stuff.`
+<p align="center">
+  <strong>Your Strength, Your Story.</strong>
+</p>
 
-**Your Strength, Your Story.**
+<p align="center">
+  <img src="https://img.shields.io/badge/Version-v1.3.0-0A0B0A?style=flat-square&labelColor=272321&color=7FFA88" alt="Version v1.3.0" />
+  <img src="https://img.shields.io/badge/Platform-Android_7.0%2B-0A0B0A?style=flat-square&labelColor=272321&color=B3BCB5" alt="Android 7.0+" />
+  <img src="https://img.shields.io/badge/Price-%240.00_Forever-0A0B0A?style=flat-square&labelColor=272321&color=7FFA88" alt="Price $0.00 Forever" />
+  <img src="https://img.shields.io/badge/Storage-Local--First-0A0B0A?style=flat-square&labelColor=272321&color=F3E9D8" alt="Local-First Storage" />
+  <img src="https://img.shields.io/badge/Telemetry-Zero-0A0B0A?style=flat-square&labelColor=272321&color=C84435" alt="Zero Telemetry" />
+  <img src="https://img.shields.io/badge/License-View--Only_Source-0A0B0A?style=flat-square&labelColor=272321&color=272321" alt="View-Only Source License" />
+</p>
 
-```text
-+----------------------------------------------------------------------+
-|  PROJECT   : STRYDE                                                  |
-|  TAGLINE   : Your Strength, Your Story.                              |
-|  STUDIO    : CODE & CHAOS (https://codeandchaos.dpdns.org/)          |
-|  PLATFORMS : Android 7.0+ (Available) | macOS (In Progress)          |
-|  STORAGE   : Local On-Device Only                                    |
-|  LICENSE   : Source-Available View-Only (All Rights Reserved)        |
-+----------------------------------------------------------------------+
-```
+<p align="center">
+  <a href="https://stryde.codeandchaos.dpdns.org/">
+    <img src="https://img.shields.io/badge/Official_Portal-Open_STRYDE-7FFA88?style=flat-square&labelColor=0A0B0A&color=7FFA88" alt="Official Portal" />
+  </a>
+  &nbsp;
+  <a href="https://github.com/codeandchaos-studio/STRYDE/releases/latest">
+    <img src="https://img.shields.io/badge/Verified_Releases-GitHub-F3E9D8?style=flat-square&labelColor=272321&color=F3E9D8" alt="Verified GitHub Releases" />
+  </a>
+</p>
 
-![Cost](https://img.shields.io/badge/Cost-%240.00_Free_Forever-272321?style=flat-square&labelColor=272321&color=C84435)
-![Android](https://img.shields.io/badge/Android-7.0%2B_Available-272321?style=flat-square&labelColor=272321&color=F3E9D8)
-![macOS](https://img.shields.io/badge/macOS-In_Progress-272321?style=flat-square&labelColor=272321&color=862F29)
-![Tracking](https://img.shields.io/badge/Tracking-Zero-272321?style=flat-square&labelColor=272321&color=C84435)
-![License](https://img.shields.io/badge/License-View--Only-272321?style=flat-square&labelColor=272321&color=862F29)
+---
+
+<p align="center">
+  <img src="./docs/media/stryde-promo.gif" alt="STRYDE guided workout and offline exercise library motion demo" width="760" />
+</p>
+
+<p align="center">
+  <sub>Offline workouts, 708 built-in exercise illustrations, guided morning-first sessions, and everyday meal tracking on Android.</sub>
+</p>
+
+---
+
+## Why People Switch to STRYDE
+
+Most fitness apps lock basic workout logs behind monthly subscriptions, forced sign-up walls, ads, and cloud servers that stall inside low-signal gyms. **STRYDE** keeps training plans, exercise form illustrations, meal logs, hydration tracking, and weekly body check-ins fast, clear, and private on your own phone for `$0.00` forever.
+
+| Feature | What It Does for You |
+|---|---|
+| **Personalized Plan Engine** | Calculates daily Morning Steps, Calorie Lower-to-Upper Range, Protein Min-to-Max Range (anchored to goal weight with a healthy BMI 18.5 guard), and safe Water bounds (`2.0 L` min, `4.0 L` max, `4.5 L` Advanced) from your age, height, sex, weight, goal, level, and timeline (`1, 3, 6, 9, or 12 months`). |
+| **Aggressive Timeline Protection** | Caps Fat Loss deficits safely (`-900 / -950 / -1,000 kcal`) and Body Gaining surpluses (`+300 / +400 / +500 kcal`), showing a clear warning badge when a timeline hits the safe limit. |
+| **Morning-First Guided Flow** | One tap on **Start Day** walks you straight through Morning Steps, Morning Pre-Meal Water, Morning Meal, fixed auto-calculated Exercises with looping Start/Peak illustrations, a minimal Cool-Down Dial, and an Easy / Good / Hard feel check-in. |
+| **Honest Accountability Lock** | Mandatory steps, water, meals, and exercises include a firm **Stay honest. Do not cheat.** check-in instead of casual one-tap skipping. |
+| **Diet-Matched 30 / 40 / 30 Meals** | Switch between **Vegetarian**, **Eggetarian**, and **Non-Veg**. Chicken and fish stay hidden for Veg and Eggetarian profiles, and every portion matches real protein grams across Morning (30%), Afternoon (40%), and Evening (30%). |
+| **Quick-Add Bar & Liquid Water Tank** | Log Calories, Protein, and Water (`+250 ml` / `+500 ml`) directly from the Home screen, or review full range-aware macro bars and the liquid Water Tank gauge inside **Nutrition & Food**. |
+| **708 Offline RepDB Exercises** | Browse and filter all 708 English exercises and 1,231 flat WebP illustrations by muscle group, cardio, home/no-gear, dumbbell, barbell, kettlebell, cable, bands, or machines with zero buffering. |
+| **Sunday Body Check-In & Monthly Report** | Track weight, goal-tailored measurements (Chest, Waist, Shoulders), and weekly Front, Back, and Side photos. Saving 4 weekly check-ins unlocks a Monthly Journey Report with a sidebar notification dot. |
+| **STRYDE Daily Command 4x2 Widget** | One crisp offline Android home screen widget showing Day progress, Steps, Calories, Protein, Water, one-tap `+250 ml` water logging, and a direct Start/Resume Day shortcut. |
+
+---
+
+## App Screens
+
+<p align="center">
+  <img src="./docs/media/screen-setup.png" alt="Setup Step 4 personalized offline plan and Aggressive Timeline badge" width="240" />
+  &nbsp;&nbsp;
+  <img src="./docs/media/screen-today.png" alt="Today screen with quick-add calories, protein, water, and 30-40-30 meal guide" width="240" />
+  &nbsp;&nbsp;
+  <img src="./docs/media/screen-train.png" alt="Day Training screen with prominent Start Day card and collapsed exercise list dropdown" width="240" />
+</p>
+
+<details>
+  <summary><strong>Inspect Additional App Screens (Nutrition, Body Check-In, and 4x2 Widget)</strong></summary>
+  <br />
+  <p align="center">
+    <img src="./docs/media/screen-nutrition.png" alt="Nutrition screen with liquid water tank gauge and range-aware macro bars" width="240" />
+    &nbsp;&nbsp;
+    <img src="./docs/media/screen-body.png" alt="Body and Sunday Check-In screen with progress photo slots and monthly report banner" width="240" />
+    &nbsp;&nbsp;
+    <img src="./docs/media/screen-widget.png" alt="STRYDE Daily Command 4x2 offline Android home screen widget" width="240" />
+  </p>
+</details>
+
+---
+
+## Get the App
+
+Official signed Android releases are distributed exclusively through:
+
+- **Official Portal:** [stryde.codeandchaos.dpdns.org](https://stryde.codeandchaos.dpdns.org/)
+- **Verified Releases:** [github.com/codeandchaos-studio/STRYDE/releases/latest](https://github.com/codeandchaos-studio/STRYDE/releases/latest)
+
+Once installed, STRYDE checks official releases on startup and lets you install newer signed updates cleanly inside the app.
+
+---
+
+## Supported Platforms
+
+| Platform | Status | Notes |
+|---|---|---|
+| **Android 7.0+ (API 24+)** | Available | Full app, 4x2 home widget, daily summary & Sunday reminders, in-app updates |
+| **macOS** | In Development | Native desktop build planned for a future release |
+| **Windows / Linux / Web** | Not Planned | STRYDE is focused on mobile-first offline training |
+
+---
+
+## Developer Verification & Specs
+
+<details>
+  <summary><strong>Technical Architecture &amp; Local Storage Paths</strong></summary>
+  <br />
+
+  - **Application Framework:** Flutter (Dart) compiled natively for Android (`minSdk = 24`).
+  - **Visual Palette:** Obsidian Black (`#0A0B0A`), Surface Black (`#171917`), Dark Grey (`#5E625F`), Light Grey (`#B3BCB5`), Crisp White (`#FFFFFF`), Lemon Green (`#7FFA88`).
+  - **Local Data Store:** Single private JSON document at `getApplicationDocumentsDirectory()/stryde_data.json` with schema-safe merge loading so app updates never wipe existing history.
+  - **Weekly Check-In Photos:** Copied into `getApplicationDocumentsDirectory()/checkins/` inside private internal app storage.
+  - **Widget Cache:** Local Android `SharedPreferences` (`stryde_widget_prefs`) synced via `StrydeWidgetProvider.kt`.
+  - **Native Android Receivers:**
+    - `DailyReminderReceiver.kt`: Daily summary alert with direct **End Day** notification action.
+    - `SundayCheckInReceiver.kt`: Weekly Sunday Body Check-In reminder that fires even when the app is closed.
+    - `StrydeWidgetProvider.kt`: `4x2` **STRYDE Daily Command** home screen widget with one-tap `+250 ml` water sync and guided flow shortcut.
+  - **Bundled Exercise Dataset:** 708 English exercises and 1,231 flat WebP illustrations from [RepDB](https://repdb.co) (Free Tier v1.0). Evaluation clips are excluded.
+  - **Network Scope:** Zero telemetry, zero analytics, and zero account servers. `INTERNET` and `REQUEST_INSTALL_PACKAGES` are used strictly to check and download official signed updates when requested by the user.
+
+</details>
+
+---
+
+## View-Only Source Transparency
+
+> [!NOTE]
+> STRYDE is published strictly for technical inspection, security review, and downloading official compiled releases.
 
 > [!IMPORTANT]
-> This repository is published strictly for viewing and downloading official releases. No cloning, forking, mirroring, or pull requests are permitted. Download the release APK and enjoy the app free for lifetime.
+> Official compiled releases are **100% free for personal, lifetime use** with zero subscriptions, zero ads, and zero cloud tracking.
 
----
-
-## Why STRYDE Exists
-
-Most workout trackers lock basic training logs behind monthly subscriptions, forced accounts, ads, and cloud servers that stop working inside a basement gym. STRYDE keeps everything fast, clear, and stored only on your phone with zero sign-up walls and zero recurring fees.
-
----
-
-## Specifications
-
-| Item | Detail |
-|---|---|
-| Price | $0.00 Free Forever |
-| Accounts or Sign-Up | None |
-| Ads or Subscriptions | Zero |
-| Telemetry or Tracking | Zero |
-| Internet Requirement | None for workouts or logs; used solely to check and install official updates from GitHub |
-| Data Storage | Local on-device file inside private app storage |
-| Maintainers | Independent collective of three developers |
-| Exercise Library | 708 exercises with illustrations and instructions |
-
----
-
-## What You Get in STRYDE
-
-- **3-Second Animated Launch & 4-Step Setup:** Crisp vector launch animation followed by name, birth date, body measurements, goal, level, program length (1 month to 1 year), real start date, and preferred workout time.
-- **Personalized Weekly Splits:** Beginners start with 3 weeks of cardio and foundational movements before advancing to Chest, Back, Legs, Shoulders, Glutes, Cardio, and Rest & Flexible Meal days. Intermediate and Advanced plans follow structured splits with automatic recovery weeks every 4th week.
-- **Complete Daily Checklists:** Every training day opens with 7 exercises, sets and reps counters before each toggle, configurable cool-down timers (1 to 10 minutes, default 5 minutes), and a More Exercises (+3) button to add extra related work.
-- **Full English Library (708 Exercises):** Search and filter all 708 built-in exercises by muscle group, cardio, home/no-gear, dumbbell, barbell, kettlebell, cable, bands, or machines with clear illustrations and instructions.
-- **All-Day Nutrition & Water:** Balanced Morning, Afternoon, and Evening protein targets, everyday meal note logging, staple foods, favorite homemade dishes, portion steppers, and water tracking.
-- **Progress, Body Check-In & Extra Tools:** Zero sample data on fresh install, Day and Week views, real calendar countdowns, weekly weight check-ins with calorie adjustments, Skip Today schedule shift, Streak Shield with joint-safe swaps, automatic warm-up builder, plate loader, and 1RM calculator.
-- **In-App Updates:** Automatically checks official GitHub releases on startup and installs updates cleanly inside the app when you tap Update Now.
-
----
-
-## Downloads
-
-| Platform | Status | File |
-|---|---|---|
-| Android 7.0+ (most phones) | Available | `STRYDE-arm64-v8a-1.3.0.apk` |
-| Android 7.0+ (universal) | Available | `STRYDE-1.3.0.apk` |
-| Checksums | Available | `SHA256SUMS.txt` |
-| macOS | In Progress | Coming in a future release |
-
-> [!TIP]
-> On most modern Android phones, pick `STRYDE-arm64-v8a-1.3.0.apk` for the smallest download size.
-
----
-
-## Architecture Overview
-
-- **Application Framework:** Flutter (Dart) compiled natively for Android.
-- **Visual System:** Obsidian black (`#0A0B0A`), dark surface (`#171917`), dark grey (`#5E625F`), light grey (`#B3BCB5`), crisp white (`#FFFFFF`), and lemon green (`#7FFA88`).
-- **Storage Model:** Single local file inside Android private internal storage. No cloud sync, no external tracking, and uninstalling the app removes all personal data cleanly.
-- **Notifications:** Native Android reminder receiver delivering the daily summary alert with a direct End Day action button.
-- **Exercise Assets:** 708 exercises and 1,231 flat WebP illustrations bundled locally for instant offline browsing.
-
----
-
-## Credits
-
-Exercise data by [RepDB](https://repdb.co)
-
-Full third-party notices are listed in [CREDITS.md](CREDITS.md).
-
----
-
-## License & Usage Terms
-
-STRYDE is published under the **CODE & CHAOS Source-Available View-Only License** (All Rights Reserved). See [LICENSE](LICENSE) for full terms.
+> [!WARNING]
+> Exercise data and flat WebP illustrations are credited to [RepDB](https://repdb.co) under the RepDB Free Tier License (v1.0). See [CREDITS.md](./CREDITS.md) for details.
 
 > [!CAUTION]
-> This repository is view-only. Cloning, forking, opening pull requests, redistributing modified copies, or reverse-engineering official release binaries is strictly prohibited. Official compiled releases are provided free for personal, lifetime use.
+> Cloning, forking, scraping, repackaging, redistributing, modifying, commercializing, or reverse-engineering official release binaries is strictly prohibited. Only verified CODE & CHAOS studio owners hold clone and fork rights.
+
+---
+
+## Documentation
+
+- [License (View-Only Source)](./LICENSE)
+- [Security & Local-First Privacy Architecture](./SECURITY.md)
+- [Third-Party Credits & Attributions](./CREDITS.md)
+- [Release Changelog](./CHANGELOG.md)
+- [App Privacy Disclosure](https://codeandchaos.dpdns.org/privacy/stryde)
+
+---
+
+<p align="center">
+  <a href="https://codeandchaos.dpdns.org/">
+    <img src="./docs/media/studio-badge.svg" alt="CODE &amp; CHAOS" width="82" />
+  </a>
+</p>
+
+<p align="center">
+  <strong>CODE &amp; CHAOS</strong> : <code>we build stuff.</code><br />
+  Three Developers | Free Forever | View-Only Source<br />
+  <a href="https://codeandchaos.dpdns.org/">Website</a> &middot; <a href="https://www.instagram.com/_codeandchaos.studio_/">Instagram</a>
+</p>

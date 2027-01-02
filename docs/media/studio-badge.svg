@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="96" height="96" role="img" aria-label="CODE &amp; CHAOS">
+  <circle cx="60" cy="60" r="56" fill="#272321" stroke="#C84435" stroke-width="4"/>
+  <circle cx="60" cy="60" r="48" fill="none" stroke="#F3E9D8" stroke-opacity="0.22" stroke-width="1"/>
+  <text x="60" y="54" text-anchor="middle" fill="#F3E9D8" font-family="'Segoe UI', Inter, Arial, sans-serif" font-size="15" font-weight="800" letter-spacing="1.2">CODE &amp;</text>
+  <text x="60" y="72" text-anchor="middle" fill="#C84435" font-family="'Segoe UI', Inter, Arial, sans-serif" font-size="15" font-weight="800" letter-spacing="1.2">CHAOS</text>
+  <text x="60" y="90" text-anchor="middle" fill="#F3E9D8" font-family="'Segoe UI', Inter, Arial, sans-serif" font-size="8.5" font-weight="600" letter-spacing="0.8">we build stuff.</text>
+</svg>
